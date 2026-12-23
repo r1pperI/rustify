@@ -68,7 +68,7 @@ Every build of Soloist works for 90 days. Rustify gets a new one 14 days before 
 - Queue, shuffle, repeat and autoplay
 - Lyrics from Spotify and LRCLIB, highlighted as the song goes
 - Music files from your computer
-- Three looks, Windows 11, Spotify and Liquid Glass, chosen on the first start and in Settings
+- The Rustify look in black and orange, and also Windows 11 (on Windows only), Spotify and Liquid Glass, chosen on the first start and in Settings
 - A volume slider with fine steps where it is quiet
 - Mini player, media keys and headphone controls
 - Canvas videos and Discord Rich Presence
