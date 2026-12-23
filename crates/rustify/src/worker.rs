@@ -228,8 +228,8 @@ impl Jobs {
                 let img = if side > most {
                     img.resize(most, most, image::imageops::FilterType::Lanczos3)
                 } else if full && side < 600 {
-                    // The GPU would show the pixels and the blocks of a small file.
-                    img.blur(0.8).resize(side * 3, side * 3, image::imageops::FilterType::CatmullRom)
+                    // The GPU would show the pixels of a small file.
+                    img.resize(side * 3, side * 3, image::imageops::FilterType::Lanczos3)
                 } else {
                     img
                 };

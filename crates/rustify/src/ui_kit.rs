@@ -1195,6 +1195,20 @@ impl Art {
         Some((e.id, e.born, e.aspect))
     }
 
+    /// As [`Self::picture`], for a place that shows the photo of a cover without its label.
+    pub fn photo(&mut self, ctx: &Context, jobs: &Jobs, art: &ImageSet, side: f32, quality: ArtworkQuality) -> Option<(ImageId, f64, f32)> {
+        let Some(url) = art.photo_url().filter(|u| quality != ArtworkQuality::Low && !self.failed.contains_key(u)) else {
+            return self.picture(ctx, jobs, art, side, quality);
+        };
+        let large = ImageSet { sources: vec![ImageSource { url, width: None, height: None }] };
+        // The cover itself covers the wait, in the size in which it is listed.
+        let cover = self.picture(ctx, jobs, art, 200., quality);
+        let Some((id, born, aspect)) = self.picture(ctx, jobs, &large, side, quality) else {
+            return cover;
+        };
+        Some((id, cover.map_or(born, |c| c.1.min(born)), aspect))
+    }
+
     pub fn idle(&self) -> bool {
         self.pending.is_empty()
     }

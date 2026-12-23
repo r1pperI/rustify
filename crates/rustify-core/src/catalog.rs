@@ -59,6 +59,21 @@ impl ImageSet {
         };
         Some(format!("https://{host}/image/{}{size}{}", &id[..12], &id[16..]))
     }
+
+    /// The photo on the cover of a mix in a larger file. These covers come in 320 pixels alone. The
+    /// larger file has another label on it, so it only stands in where the label is cut off.
+    pub fn photo_url(&self) -> Option<String> {
+        let url = self.pick(u32::MAX)?;
+        let path = url.strip_prefix("https://pickasso.spotifycdn.com/image/")?.split_once("/img/")?.1;
+        let named = |id: &str, len| id.len() == len && id.bytes().all(|b| b.is_ascii_alphanumeric());
+        match *path.split('/').collect::<Vec<_>>() {
+            ["artistmix", id, lang] if named(id, 22) && !lang.is_empty() => {
+                Some(format!("https://seed-mix-image.spotifycdn.com/v6/img/artist/{id}/{lang}/xlarge"))
+            }
+            ["daily", _, photo, _] if named(photo, 40) && photo.starts_with("ab676161") => Some(format!("https://i.scdn.co/image/{photo}")),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -3414,6 +3429,19 @@ pub async fn load_autoplay(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_mix_cover_leads_to_its_photo() {
+        let photo = |path: &str| {
+            let url = format!("https://pickasso.spotifycdn.com/image/ab67c0de0000deef/dt/v1/img/{path}");
+            ImageSet { sources: vec![ImageSource { url, width: None, height: None }] }.photo_url()
+        };
+        assert_eq!(photo("artistmix/4tZwfgrHOc3mvqYlEYSvVi/uk").unwrap(), "https://seed-mix-image.spotifycdn.com/v6/img/artist/4tZwfgrHOc3mvqYlEYSvVi/uk/xlarge");
+        assert_eq!(photo("daily/1/ab6761610000e5eb2c5b24ecfa39523a75c993c4/uk").unwrap(), "https://i.scdn.co/image/ab6761610000e5eb2c5b24ecfa39523a75c993c4");
+        for other in ["radio/artist/4tZwfgrHOc3mvqYlEYSvVi/uk", "artistmix/../uk", "artistmix/4tZwfgrHOc3mvqYlEYSvVi", "daily/1/x/uk"] {
+            assert_eq!(photo(other), None, "{other}");
+        }
+    }
 
     #[test]
     fn best_url_only_rewrites_known_addresses() {
