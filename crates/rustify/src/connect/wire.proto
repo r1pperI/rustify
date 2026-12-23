@@ -164,13 +164,6 @@ message Capabilities {
   uint32 max_dodo = 43;
   bool supports_parked_transfer = 45;
 }
-message SetVolumeCommand {
-  int32 volume = 1;
-  CommandOptions command_options = 2;
-  string sent_by_device_id = 5;
-}
-message CommandOptions { int32 message_id = 1; }
-
 message RemoteState {
   int64 timestamp = 1;
   string context_uri = 2;
@@ -252,34 +245,3 @@ message ContextPlayerOptions {
   bool repeating_context = 2;
   bool repeating_track = 3;
 }
-
-message TransferState {
-  ContextPlayerOptions options = 1;
-  Playback playback = 2;
-  Session current_session = 3;
-  Queue queue = 4;
-  string logical_playback_identifier = 8;
-}
-message Playback {
-  int64 timestamp = 1;
-  int32 position_as_of_timestamp = 2;
-  double playback_speed = 3;
-  bool is_paused = 4;
-  ContextTrack current_track = 5;
-}
-message ContextTrack {
-  string uri = 1;
-  string uid = 2;
-  bytes gid = 3;
-}
-message Session {
-  PlaybackContext context = 2;
-  string current_uid = 3;
-  string original_session_id = 9;
-}
-message PlaybackContext {
-  string uri = 1;
-  repeated ContextPage pages = 5;
-}
-message ContextPage { repeated ContextTrack tracks = 4; }
-message Queue { repeated ContextTrack tracks = 1; }

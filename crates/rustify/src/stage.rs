@@ -193,7 +193,7 @@ impl Desk {
     pub fn connect_pane(&mut self, ui: &mut Ui) {
         let snap = self.v.connect.clone();
         if self.extra.no_connect || !snap.enabled {
-            if state(ui, Icon::Devices, tr("Connect is off"), tr("Plays here, controlled from anywhere"), Some((tr("Turn on Connect"), Icon::Devices))) {
+            if state(ui, Icon::Devices, tr("Connect is off"), tr("See and control your other devices"), Some((tr("Turn on Connect"), Icon::Devices))) {
                 self.extra.no_connect = false;
                 self.connect.enable(true);
                 self.save();
@@ -231,7 +231,7 @@ impl Desk {
             return;
         };
         let connected = snap.connected;
-        let local_id = snap.local_id.clone();
+        let local_id = cluster.local_id.clone();
         let active = cluster
             .active()
             .cloned()
@@ -239,7 +239,7 @@ impl Desk {
             .or_else(|| {
                 Some(connect::DeviceView {
                     id: local_id.clone(),
-                    name: "Rustify".into(),
+                    name: rustify_player::DEVICE_NAME.into(),
                     kind: connect::DeviceKind::Computer,
                     is_self: true,
                     can_play: true,

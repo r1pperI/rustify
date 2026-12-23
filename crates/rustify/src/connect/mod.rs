@@ -1,9 +1,7 @@
-//! Same-account Spotify Connect receiver. No LAN listener or pairing credentials.
+//! Shows and controls the account's other Spotify Connect devices. What plays here is Soloist's,
+//! which is a Connect device of its own: Rustify only watches, as a hidden device that cannot play.
 mod ab_repeat;
 pub(crate) use ab_repeat::{AbKey, RemoteAbRepeat};
-mod commands;
-mod event_sender;
-mod state;
 use super::*;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use futures_util::{SinkExt, StreamExt};
@@ -53,58 +51,19 @@ fn diagnostic(event: &'static str, detail: u64) {
     }
 }
 
-pub(super) fn device_name() -> &'static str {
-    static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    NAME.get_or_init(|| {
-        let env = std::env::var("COMPUTERNAME")
-            .or_else(|_| std::env::var("HOSTNAME"))
-            .unwrap_or_default();
-        let env = env.trim();
-        if !env.is_empty() {
-            return env.to_owned();
-        }
-        #[cfg(not(windows))]
-        if let Ok(host) = std::fs::read_to_string("/etc/hostname") {
-            let host = host.trim();
-            if !host.is_empty() {
-                return host.to_owned();
-            }
-        }
-        "PC".to_owned()
-    })
-}
-
-fn device(id: &str, volume: f32) -> DeviceInfo {
+/// Only a registered device hears about the others.
+fn device(id: &str) -> DeviceInfo {
     DeviceInfo {
-        name: device_name().into(),
+        name: rustify_player::DEVICE_NAME.into(),
         device_id: id.into(),
         device_type: DeviceType::COMPUTER.into(),
         device_software_version: rustify_core::client::SPOTIFY_DESKTOP_VERSION.into(),
-        spirc_version: "3.2.6".into(),
-        volume: (volume.clamp(0., 1.) * 65535.).round() as u32,
-        can_play: true,
-        // A private session keeps playback out of Spotify's own Discord card
-        // (which would duplicate Rustify's activity); our event sender still
-        // reports listening history and stats.
-        is_private_session: true,
-        client_id: "65b708073fc0480ea92a077233ca87bd".into(),
-        brand: "spotify".into(),
-        model: "PC desktop".into(),
-        license: "premium".into(),
+        can_play: false,
         capabilities: MessageField::some(Capabilities {
-            can_be_player: true,
-            is_controllable: true,
-            is_observable: true,
-            volume_steps: 100,
-            command_acks: true,
+            can_be_player: false,
+            hidden: true,
             needs_full_player_state: true,
-            supports_playlist_v2: true,
-            supports_transfer_command: true,
-            supports_command_request: true,
-            supports_set_options_command: true,
             supports_gzip_pushes: true,
-            supports_ping_request: true,
-            supported_types: vec!["audio/track".into(), "audio/episode".into()],
             ..Default::default()
         }),
         ..Default::default()
@@ -301,6 +260,8 @@ impl RemotePlayerView {
 #[allow(dead_code)]
 #[derive(Clone, Default, Debug)]
 pub struct ClusterView {
+    /// Soloist on this computer.
+    pub local_id: String,
     pub active_device_id: String,
     pub player: RemotePlayerView,
     pub devices: Vec<DeviceView>,
@@ -317,14 +278,13 @@ impl ClusterView {
     pub fn active(&self) -> Option<&DeviceView> {
         self.device(&self.active_device_id)
     }
-    pub fn active_is_remote(&self, local_id: &str) -> bool {
-        !self.active_device_id.is_empty() && self.active_device_id != local_id
+    pub fn active_is_remote(&self) -> bool {
+        !self.active_device_id.is_empty() && self.active_device_id != self.local_id
     }
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct ConnectState {
-    pub local_id: String,
     pub enabled: bool,
     pub connected: bool,
     pub status: String,
@@ -439,9 +399,13 @@ fn device_view(id: &str, d: &DeviceInfo, active: &str, local_id: &str) -> Device
 }
 
 fn cluster_view(c: &Cluster, local_id: &str) -> ClusterView {
+    // Its id is known once it has started. Before that there is still its name.
+    let named = || c.device.iter().find(|(_, d)| d.name == rustify_player::DEVICE_NAME && !d.capabilities.hidden);
+    let local_id = if c.device.contains_key(local_id) { local_id } else { named().map_or(local_id, |(id, _)| id) };
     let mut devices: Vec<DeviceView> = c
         .device
         .iter()
+        .filter(|(_, d)| !d.capabilities.hidden)
         .map(|(id, d)| device_view(id, d, &c.active_device_id, local_id))
         .collect();
     devices.sort_by(|a, b| {
@@ -451,6 +415,7 @@ fn cluster_view(c: &Cluster, local_id: &str) -> ClusterView {
             .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
     });
     ClusterView {
+        local_id: local_id.into(),
         active_device_id: c.active_device_id.clone(),
         player: remote_player(&c.player_state),
         devices,
@@ -508,7 +473,7 @@ struct Client {
     id: String,
     session: AuthSession,
     http: reqwest::Client,
-    sender: event_sender::Sender,
+    player: Player,
 }
 
 struct Link {
@@ -517,7 +482,7 @@ struct Link {
 }
 
 impl Link {
-    async fn open(session: &AuthSession, id: &str) -> Result<Self> {
+    async fn open(session: &AuthSession, id: &str, player: &Player) -> Result<Self> {
         // Never propagate transport errors: the handshake URL contains a bearer token.
         let token = session.token().await.map_err(|_| "Sign in again")?;
         let mut url = reqwest::Url::parse("wss://dealer.g2.spotify.com:443/").unwrap();
@@ -561,8 +526,8 @@ impl Link {
                 connection: connection.into(),
                 id: id.into(),
                 session: session.clone(),
-                sender: event_sender::Sender::new(session, http.clone(), id),
                 http,
+                player: player.clone(),
             },
         })
     }
@@ -593,7 +558,6 @@ impl Client {
     async fn request(&self, method: reqwest::Method, path: &str, body: Vec<u8>) -> Result<Vec<u8>> {
         let token = self.session.token().await.map_err(|_| "Sign in again")?;
         let kind = match method.as_str() {
-            "PUT" if path.contains("/inactive") => "Inactive HTTP",
             "PUT" => "State HTTP",
             "DELETE" => "Delete HTTP",
             _ => "Cluster HTTP",
@@ -759,14 +723,14 @@ impl Client {
     }
 }
 
-fn initial(id: &str, volume: f32) -> PutStateRequest {
+fn initial(id: &str) -> PutStateRequest {
     PutStateRequest {
         member_type: MemberType::CONNECT_STATE.into(),
         put_state_reason: PutStateReason::NEW_CONNECTION.into(),
         client_side_timestamp: timestamp(),
         message_id: 1,
         device: MessageField::some(Device {
-            device_info: MessageField::some(device(id, volume)),
+            device_info: MessageField::some(device(id)),
             player_state: MessageField::some(RemoteState::new()),
             ..Default::default()
         }),
@@ -805,12 +769,6 @@ pub struct Receiver {
     seen: bool,
 }
 
-fn set_status(tx: &watch::Sender<ConnectState>, status: &str) {
-    if tx.borrow().status != status {
-        tx.send_modify(|s| s.status = status.into());
-    }
-}
-
 fn set_error(tx: &watch::Sender<ConnectState>, error: &str) {
     tx.send_modify(|s| {
         s.error_seq = s.error_seq.wrapping_add(1);
@@ -821,17 +779,14 @@ fn set_error(tx: &watch::Sender<ConnectState>, error: &str) {
 fn publish_cluster(
     tx: &watch::Sender<ConnectState>,
     cluster: &Cluster,
-    local_id: &str,
-    status: Option<&str>,
+    player: &Player,
 ) -> bool {
-    let view = cluster_view(cluster, local_id);
-    let remote = view.active_is_remote(local_id);
+    let view = cluster_view(cluster, &player.snapshot().soloist.device_id);
+    let remote = view.active_is_remote();
     tx.send_modify(|s| {
         s.connected = true;
         s.enabled = true;
-        if let Some(status) = status {
-            s.status = status.into();
-        }
+        s.status = "Ready".into();
         s.cluster = Some(view);
         s.revision = s.revision.wrapping_add(1);
     });
@@ -904,10 +859,9 @@ fn optimistic_volume(tx: &watch::Sender<ConnectState>, target: &str, raw: u32) {
 }
 
 impl Receiver {
-    pub fn spawn(session: AuthSession, jobs: Jobs, player: Player, id: String, on: bool) -> Self {
+    pub fn spawn(session: AuthSession, player: Player, id: String, on: bool) -> Self {
         let (enabled, mut flag) = watch::channel(on);
         let initial = ConnectState {
-            local_id: id.clone(),
             enabled: on,
             status: if on { "Connecting…" } else { "Off" }.into(),
             ..Default::default()
@@ -929,7 +883,6 @@ impl Receiver {
                     continue;
                 }
                 let mut delay = 1;
-                let mut publisher = state::Publisher::new(&id, player.snapshot());
                 while *flag.borrow() {
                     tx.send_modify(|s| {
                         s.enabled = true;
@@ -939,7 +892,7 @@ impl Receiver {
                     let opened = tokio::select! {
                         biased;
                         _ = flag.changed() => break,
-                        r = timeout(Duration::from_secs(15), Link::open(&session, &id)) => r.unwrap_or(Err("Connection timed out")),
+                        r = timeout(Duration::from_secs(15), Link::open(&session, &id, &player)) => r.unwrap_or(Err("Connection timed out")),
                     };
                     let err = match opened {
                         Err(e) => e,
@@ -949,7 +902,7 @@ impl Receiver {
                             let result = tokio::select! {
                                 biased;
                                 _ = flag.changed() => None,
-                                r = link.listen(&jobs, &player, &tx, &mut publisher, &mut cmd_rx) => Some(r),
+                                r = link.listen(&tx, &mut cmd_rx) => Some(r),
                             };
                             let Some(result) = result else {
                                 diagnostic("Disabled", 0);
@@ -1120,14 +1073,6 @@ impl Receiver {
     }
 }
 
-fn command(v: &Value) -> Option<Value> {
-    if let Some(data) = v["payload"].get("compressed") {
-        serde_json::from_slice(&payload(data)?).ok()
-    } else {
-        v["payload"].as_object().map(|_| v["payload"].clone())
-    }
-}
-
 impl Link {
     async fn send(&mut self, value: Value) -> Result<()> {
         timeout(
@@ -1141,28 +1086,17 @@ impl Link {
 
     async fn listen(
         &mut self,
-        jobs: &Jobs,
-        player: &Player,
         view: &watch::Sender<ConnectState>,
-        state: &mut state::Publisher,
         commands_rx: &mut tokio::sync::mpsc::UnboundedReceiver<Request>,
     ) -> Result<()> {
         let id = self.client.id.clone();
-        let cluster = self.put(&initial(&id, player.snapshot().volume)).await?;
-        if cluster.device.get(&id).is_none_or(|d| d.is_offline) {
-            return Err("Device registration failed");
+        let cluster = self.put(&initial(&id)).await?;
+        if !cluster.device.contains_key(&id) {
+            // Some answers leave hidden devices out. Without a registration nothing would follow.
+            diagnostic("Not in the answer", 0);
         }
         diagnostic("Registered", 0);
-        if state.registered(&cluster) {
-            diagnostic("Handoff during reconnect", 0);
-            player.send(PlayerCommand::SetPaused(true));
-        }
-        let mut remote_active = publish_cluster(
-            view,
-            &cluster,
-            &id,
-            Some(tr("Ready · Select Rustify in Spotify on your phone")),
-        );
+        let mut remote_active = publish_cluster(view, &cluster, &self.client.player);
         let (wire_tx, mut wire_rx) = tokio::sync::mpsc::unbounded_channel::<Request>();
         let worker = self.client.clone();
         let worker_view = view.clone();
@@ -1175,12 +1109,8 @@ impl Link {
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let mut heartbeat = tokio::time::interval(Duration::from_secs(15));
         heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-        let mut last_check = Instant::now();
         let mut last_refresh = Instant::now();
         let mut ping = None::<Instant>;
-        let mut last_state = None;
-        let mut last_key = String::new();
-        let mut tracker = event_sender::PlayTracker::new();
         loop {
             let v = tokio::select! {
                 _ = heartbeat.tick() => {
@@ -1197,69 +1127,11 @@ impl Link {
                     if ping.is_some_and(|p| p.elapsed() > Duration::from_secs(10)) {
                         return Err("Dealer heartbeat timed out");
                     }
-                    let snapshot = player.snapshot();
-                    if let Some(report) = tracker.observe(&snapshot, Instant::now(), timestamp()) {
-                        self.client.sender.report(report);
-                    }
-                    if state.update(snapshot) {
-                        if state.request.put_state_reason.enum_value_or_default() == PutStateReason::BECAME_INACTIVE {
-                            self.client.request(reqwest::Method::PUT, &format!("devices/{}/inactive?notify=false",id), vec![]).await?;
-                        } else {
-                            let cluster = self.put(&state.request).await?;
-                            remote_active = publish_cluster(view, &cluster, &id, None);
-                            if state.observe(&cluster) {
-                                diagnostic("Handoff after state update", 0);
-                                player.send(PlayerCommand::SetPaused(true));
-                            }
-                        }
-                        last_check = Instant::now();
+                    let every = Duration::from_secs(if remote_active { 3 } else { 15 });
+                    if last_refresh.elapsed() >= every {
                         last_refresh = Instant::now();
-                        let current = (state.request.is_active, state.request.device.player_state.is_paused);
-                        if last_state != Some(current) {
-                            diagnostic(match current {
-                                (false, _) => "Inactive",
-                                (true, true) => "Paused",
-                                (true, false) => "Playing",
-                            }, 0);
-                            last_state = Some(current);
-                        }
-                        set_status(view, if state.request.is_active {
-                            tr("Connected · Control Rustify from Spotify")
-                        } else { tr("Ready · Select Rustify in Spotify on your phone") });
-                    } else {
-                        if state.request.is_active && state.request.device.player_state.is_paused
-                            && last_check.elapsed() >= Duration::from_secs(60) {
-                            last_check = Instant::now();
-                            let cluster = match self.cluster().await {
-                                Ok(c) => c,
-                                Err(e) => {
-                                    diagnostic(e, 0);
-                                    continue;
-                                }
-                            };
-                            remote_active = publish_cluster(view, &cluster, &id, None);
-                            if state.observe(&cluster) {
-                                diagnostic("Handoff on pause", 0);
-                                player.send(PlayerCommand::SetPaused(true));
-                            }
-                            if cluster.device.get(&id).is_none_or(|d| d.is_offline) {
-                                return Err("Device missing on pause");
-                            }
-                        }
-                        let every = if remote_active {
-                            Duration::from_secs(3)
-                        } else {
-                            Duration::from_secs(15)
-                        };
-                        if last_refresh.elapsed() >= every {
-                            last_refresh = Instant::now();
-                            if let Ok(cluster) = self.cluster().await {
-                                remote_active = publish_cluster(view, &cluster, &id, None);
-                                if state.observe(&cluster) {
-                                    diagnostic("Handoff on refresh", 0);
-                                    player.send(PlayerCommand::SetPaused(true));
-                                }
-                            }
+                        if let Ok(cluster) = self.cluster().await {
+                            remote_active = publish_cluster(view, &cluster, &self.client.player);
                         }
                     }
                     continue;
@@ -1281,19 +1153,7 @@ impl Link {
                     };
                     if uri == "cluster" {
                         if let Ok(update) = ClusterUpdate::parse_from_bytes(&bytes) {
-                            remote_active = publish_cluster(view, &update.cluster, &id, None);
-                            if state.observe(&update.cluster) {
-                                diagnostic("Handoff to another device", 0);
-                                player.send(PlayerCommand::SetPaused(true));
-                            }
-                        }
-                    } else if uri == "connect/volume" {
-                        if let Ok(cmd) = SetVolumeCommand::parse_from_bytes(&bytes) {
-                            player.set_volume(cmd.volume.clamp(0, 65535) as f32 / 65535.);
-                            state.acknowledge(
-                                cmd.sent_by_device_id,
-                                cmd.command_options.message_id as u32,
-                            );
+                            remote_active = publish_cluster(view, &update.cluster, &self.client.player);
                         }
                     }
                 }
@@ -1301,39 +1161,7 @@ impl Link {
                     let Some(key) = v["key"].as_str().filter(|s| !s.is_empty()) else {
                         continue;
                     };
-                    let mut success =
-                        key == last_key || v["message_ident"] == "hm://connect-state/v1/ping";
-                    if !success && v["message_ident"] == "hm://connect-state/v1/player/command" {
-                        if let Some(body) = command(&v) {
-                            let cmd = &body["command"];
-                            let start =
-                                matches!(cmd["endpoint"].as_str(), Some("transfer" | "play"));
-                            let cluster = view.borrow().cluster.clone();
-                            if (start || (state.request.is_active && !state.yielding))
-                                && timeout(
-                                    Duration::from_secs(8),
-                                    commands::apply(cmd, jobs, player, cluster.as_ref()),
-                                )
-                                .await
-                                .ok()
-                                .flatten()
-                                .is_some()
-                            {
-                                state.acknowledge(
-                                    body["sent_by_device_id"]
-                                        .as_str()
-                                        .unwrap_or_default()
-                                        .into(),
-                                    body["message_id"].as_u64().unwrap_or_default() as u32,
-                                );
-                                if start {
-                                    state.activate();
-                                }
-                                last_key = key.into();
-                                success = true;
-                            }
-                        }
-                    }
+                    let success = v["message_ident"] == "hm://connect-state/v1/ping";
                     self.send(json!({"type":"reply","key":key,"payload":{"success":success}}))
                         .await?;
                 }
@@ -1347,7 +1175,7 @@ async fn handle_request(req: Request, client: &Client, view: &watch::Sender<Conn
     match req {
         Request::Refresh => match client.cluster().await {
             Ok(cluster) => {
-                publish_cluster(view, &cluster, &client.id, None);
+                publish_cluster(view, &cluster, &client.player);
             }
             Err(e) => set_error(view, e),
         },
@@ -1380,7 +1208,7 @@ async fn handle_request(req: Request, client: &Client, view: &watch::Sender<Conn
         Request::Transfer { from, to, paused } => match client.transfer(&from, &to, paused).await {
             Ok(()) => {
                 if let Ok(cluster) = client.cluster().await {
-                    publish_cluster(view, &cluster, &client.id, None);
+                    publish_cluster(view, &cluster, &client.player);
                 }
             }
             Err(e) => set_error(view, e),
@@ -1397,266 +1225,32 @@ async fn handle_request(req: Request, client: &Client, view: &watch::Sender<Conn
 mod tests {
     use super::*;
 
+    fn named(name: &str) -> DeviceInfo {
+        DeviceInfo { name: name.into(), can_play: true, ..Default::default() }
+    }
+
     #[test]
-    fn dealer_gzip_and_invalid_request() {
-        use std::io::Write;
-        let body = json!({"command":{"endpoint":"skip_next"},"message_id":12});
-        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
-        gz.write_all(body.to_string().as_bytes()).unwrap();
-        let request = json!({"payload":{"compressed":STANDARD.encode(gz.finish().unwrap())}});
-        assert_eq!(command(&request), Some(body));
-        assert!(command(&json!({"payload":{"compressed":"!"}})).is_none());
+    fn rustify_shows_soloist_as_this_computer_and_not_itself() {
+        let mut cluster = Cluster { active_device_id: "soloist".into(), ..Default::default() };
+        for (id, info) in [("me", device("me")), ("soloist", named("Rustify")), ("tv", named("TV"))] {
+            cluster.device.insert(id.into(), info);
+        }
+        let view = cluster_view(&cluster, "soloist");
+        assert_eq!(view.devices.iter().map(|d| (d.id.as_str(), d.is_self)).collect::<Vec<_>>(), [("soloist", true), ("tv", false)]);
+        assert!(!view.active_is_remote());
+        cluster.active_device_id = "tv".into();
+        assert!(cluster_view(&cluster, "soloist").active_is_remote());
+        // Before Soloist has told its id.
+        assert_eq!(cluster_view(&cluster, "").local_id, "soloist");
+        // Another Rustify in the house is not this one.
+        cluster.device.insert("other".into(), named("Rustify"));
+        assert_eq!(cluster_view(&cluster, "soloist").local_id, "soloist");
     }
 
-    #[tokio::test(flavor = "multi_thread")]
-    #[ignore = "uses two temporary devices on a signed-in account; requires no active device"]
-    async fn live_connect_command() {
-        let session = AuthSession::from_default()
-            .await
-            .map_err(|_| "session unavailable")
-            .expect("signed-in session");
-        let id = Uuid::new_v4().simple().to_string();
-        let controller = Uuid::new_v4().simple().to_string();
-        let mut target = Link::open(&session, &id).await.unwrap();
-        let mut phone = Link::open(&session, &controller).await.unwrap();
-        let player = Player::spawn(session.clone());
-        player.set_volume(0.);
-        let jobs = Jobs {
-            api: ApiClient::from_session(&session),
-            user: session.username().unwrap_or_default(),
-            tx: mpsc::channel().0,
-            limit: Arc::new(tokio::sync::Semaphore::new(1)),
-            tracks: Default::default(),
-        };
-        let (tx, mut status) = watch::channel(ConnectState::default());
-        let (_cmd_tx, mut cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-        let (interrupt, disconnect) = tokio::sync::oneshot::channel();
-        let (reopened, ready) = tokio::sync::oneshot::channel();
-        let scenario = async {
-            let cluster = phone.put(&initial(&controller, 0.)).await?;
-            if !cluster.active_device_id.is_empty() {
-                return Err("Another device is active");
-            }
-            status.changed().await.map_err(|_| "No receiver")?;
-            let token = session.token().await.map_err(|_| "No session")?;
-            let uri = "spotify:track:3zOYmiNOuyDL0ClxJcEJ0T";
-            let send = |cmd: Value| {
-                phone.client.http.post(format!("{BASE}/player/command/from/{controller}/to/{id}"))
-                .bearer_auth(&token).header("X-Spotify-Connection-Id", &phone.client.connection)
-                .json(&json!({"command":cmd,"connection_type":"CONNECT","intent_id":Uuid::new_v4().to_string()}))
-            };
-            let play = json!({"endpoint":"play","context":{"uri":uri,"url":format!("context://{uri}")},
-                "play_origin":{"feature_identifier":"test"},"options":{"initially_paused":true,"seek_to":5000}});
-            let resp = send(play)
-                .send()
-                .await
-                .map_err(|_| "Command request failed")?;
-            if !resp.status().is_success() {
-                eprintln!("play HTTP {}", resp.status());
-                return Err("Command refused");
-            }
-            let _ = status
-                .wait_for(|s| s.status.starts_with("Connected"))
-                .await
-                .map_err(|_| "No state update")?;
-            let s = player.snapshot();
-            if !s.paused
-                || s.position_ms != 5000
-                || s.now_playing.as_ref().is_none_or(|t| t.uri != uri)
-            {
-                return Err("Paused selection did not reach player");
-            }
-            let cluster = phone.put(&initial(&controller, 0.)).await?;
-            if cluster.active_device_id != id || cluster.player_state.track.uri != uri {
-                return Err("Controller did not see track");
-            }
-            interrupt.send(()).map_err(|_| "Receiver stopped")?;
-            ready.await.map_err(|_| "Reconnect failed")?;
-            let _ = status
-                .wait_for(|s| s.status.starts_with("Connected"))
-                .await
-                .map_err(|_| "No reconnect")?;
-            let restored = phone.cluster().await?;
-            if restored.active_device_id != id
-                || !restored.player_state.is_paused
-                || restored.player_state.position_as_of_timestamp != 5000
-                || restored.player_state.playback_id != cluster.player_state.playback_id
-            {
-                return Err("Paused playback lost on reconnect");
-            }
-            let seek = json!({"endpoint":"seek_to","value":12345,"position":12345});
-            let resp = send(seek).send().await.map_err(|_| "Seek request failed")?;
-            if !resp.status().is_success() {
-                return Err("Seek refused");
-            }
-            status.changed().await.map_err(|_| "No seek update")?;
-            if player.snapshot().position_ms != 12345 {
-                return Err("Seek did not reach player");
-            }
-            for endpoint in ["resume", "pause"] {
-                let resp = send(json!({"endpoint":endpoint}))
-                    .send()
-                    .await
-                    .map_err(|_| "Transport error")?;
-                if !resp.status().is_success() {
-                    return Err("Transport command refused");
-                }
-                loop {
-                    status.changed().await.map_err(|_| "No update")?;
-                    let s = player.snapshot();
-                    if s.error.is_some() {
-                        return Err("Audio unavailable");
-                    }
-                    if (endpoint == "resume" && s.is_playing()) || (endpoint == "pause" && s.paused)
-                    {
-                        break;
-                    }
-                }
-            }
-            let cluster = phone.put(&initial(&controller, 0.)).await?;
-            if cluster.active_device_id != id
-                || !cluster.player_state.is_paused
-                || cluster.player_state.position_as_of_timestamp < 12000
-            {
-                return Err("Controller did not see paused playback");
-            }
-            let mut source = state::Publisher::new(&controller, Arc::new(PlayerState::default()));
-            let mut playing = (*player.snapshot()).clone();
-            playing.playing = true;
-            playing.paused = false;
-            playing.position_ms = 27000;
-            source.update(Arc::new(playing));
-            let cluster = phone.put(&source.request).await?;
-            if cluster.active_device_id != controller {
-                return Err("Transfer source not active");
-            }
-            let _ = status
-                .wait_for(|s| s.status.starts_with("Ready"))
-                .await
-                .map_err(|_| "No handoff")?;
-            let resp = phone.client.http.post(format!("{BASE}/connect/transfer/from/{controller}/to/{id}"))
-                .bearer_auth(&token).header("X-Spotify-Connection-Id",&phone.client.connection)
-                .json(&json!({"transfer_options":{"restore_paused":"pause","restore_position":"last_known"}}))
-                .send().await.map_err(|_| "Transfer request failed")?;
-            if !resp.status().is_success() {
-                eprintln!("transfer HTTP {}", resp.status());
-                return Err("Transfer refused");
-            }
-            let _ = status
-                .wait_for(|s| s.status.starts_with("Connected"))
-                .await
-                .map_err(|_| "No transfer")?;
-            if !player.snapshot().paused || player.snapshot().position_ms.abs_diff(27000) > 2000 {
-                return Err("Transfer position incorrect");
-            }
-            let volume = phone
-                .client
-                .http
-                .put(format!("{BASE}/connect/volume/from/{controller}/to/{id}"))
-                .bearer_auth(&token)
-                .header("X-Spotify-Connection-Id", &phone.client.connection)
-                .json(&json!({"volume": 1024, "connection_type":"CONNECT"}))
-                .send()
-                .await
-                .map_err(|_| "Volume request failed")?;
-            if !volume.status().is_success() {
-                eprintln!("volume HTTP {}", volume.status());
-                return Err("Volume refused");
-            }
-            status.changed().await.map_err(|_| "No volume update")?;
-            if (player.snapshot().volume * 65535. - 1024.).abs() > 1. {
-                return Err("Incorrect player volume");
-            }
-            // Stay paused through four Dealer heartbeats and the registration check.
-            tokio::time::sleep(Duration::from_secs(65)).await;
-            let check = Link::open(&session, &Uuid::new_v4().simple().to_string())
-                .await?
-                .cluster()
-                .await?;
-            if check.active_device_id != id
-                || !check.player_state.is_paused
-                || check.device.get(&id).is_none_or(|d| d.is_offline)
-                || check.player_state.position_as_of_timestamp.abs_diff(27000) > 2000
-            {
-                return Err("Paused receiver disappeared");
-            }
-            Ok(())
-        };
-        let mut state = state::Publisher::new(&id, player.snapshot());
-        let receiver = async {
-            tokio::select! {
-                r = target.listen(&jobs,&player,&tx,&mut state,&mut cmd_rx) => return r,
-                _ = disconnect => {}
-            }
-            target.close().await?;
-            target = Link::open(&session, &id).await?;
-            tx.send_modify(|s| s.status = "Connecting…".into());
-            let _ = reopened.send(());
-            target
-                .listen(&jobs, &player, &tx, &mut state, &mut cmd_rx)
-                .await
-        };
-        let outcome = tokio::select! {
-            r = receiver => r,
-            r = timeout(Duration::from_secs(100), scenario) => r.unwrap_or(Err("Timed out")),
-        };
-        player.stop();
-        let _ = tokio::join!(target.close(), phone.close());
-        outcome.unwrap();
-    }
-
-    #[tokio::test]
-    #[ignore = "registers a temporary inactive device in the signed-in Spotify account"]
-    async fn live_connect_registration() {
-        let s = AuthSession::from_default()
-            .await
-            .map_err(|_| "session unavailable")
-            .expect("signed-in session");
-        let id = Uuid::new_v4().simple().to_string();
-        let mut link = timeout(Duration::from_secs(15), Link::open(&s, &id))
-            .await
-            .unwrap()
-            .unwrap();
-        let registered = link.put(&initial(&id, 0.0)).await;
-        let removed = link.close().await;
-        let cluster = registered.unwrap();
-        assert!(cluster
-            .device
-            .get(&id)
-            .is_some_and(|d| d.name == "Rustify" && d.can_play));
-        assert!(cluster.active_device_id != id);
-        removed.unwrap();
-    }
-
-    #[tokio::test]
-    #[ignore = "requires Rustify running with Spotify Connect enabled"]
-    async fn live_running_receiver() {
-        let prefs: Extras = serde_json::from_slice(
-            &std::fs::read(user_data::data_dir().join("interface.json")).unwrap(),
-        )
-        .unwrap();
-        let s = AuthSession::from_default()
-            .await
-            .map_err(|_| "session unavailable")
-            .unwrap();
-        let id = Uuid::new_v4().simple().to_string();
-        let link = Link::open(&s, &id).await.unwrap();
-        let cluster = link.cluster().await.unwrap();
-        eprintln!(
-            "desktop active={}, paused={}, other active={}",
-            cluster.active_device_id == prefs.connect_id,
-            cluster.player_state.is_paused,
-            !cluster.active_device_id.is_empty() && cluster.active_device_id != prefs.connect_id
-        );
-        let desktop = cluster
-            .device
-            .get(&prefs.connect_id)
-            .expect("desktop missing from cluster");
-        assert!(
-            !desktop.is_offline
-                && desktop.can_play
-                && desktop.name == "Rustify"
-                && desktop.capabilities.is_controllable
-        );
+    #[test]
+    fn rustify_registers_as_nothing_that_plays() {
+        let request = initial("me");
+        let info = &request.device.device_info;
+        assert!(!info.can_play && !info.capabilities.can_be_player && info.capabilities.hidden && !request.is_active);
     }
 }

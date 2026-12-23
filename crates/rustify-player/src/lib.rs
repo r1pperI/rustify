@@ -151,14 +151,6 @@ pub enum PlayerCommand {
     PlayTrack(Track),
     TogglePause,
     SetPaused(bool),
-    Transfer {
-        label: String,
-        uri: String,
-        tracks: Vec<Track>,
-        index: usize,
-        position_ms: u64,
-        paused: bool,
-    },
     Next,
     Previous,
     SeekMs(u64),
@@ -985,7 +977,6 @@ struct Engine {
     player: Option<AudioOutput>,
     pending: Option<Track>,
     pending_seek: Option<u64>,
-    transfer_sync: Option<(Instant, u64, String)>,
     stop_requested: bool,
     autoplay: Option<AutoplayJob>,
     autoplay_suppress: Option<(String, String)>,
@@ -1022,7 +1013,6 @@ impl Engine {
             player: None,
             pending: None,
             pending_seek: None,
-            transfer_sync: None,
             stop_requested: false,
             autoplay: None,
             autoplay_suppress: None,
@@ -1487,14 +1477,8 @@ impl Engine {
         self.end_blend();
     }
 
-    /// Where the pending track is to begin, if not at its start. Music taken over from another
-    /// device went on there in the meantime.
+    /// Where the pending track is to begin, if not at its start.
     fn start_position(&mut self, duration_ms: u64) -> Option<u64> {
-        if let Some((at, base, uri)) = self.transfer_sync.take() {
-            if self.state.now_playing.as_ref().is_some_and(|t| t.uri == uri) && self.pending_seek.unwrap_or(0) == base {
-                self.pending_seek = Some(base.saturating_add(at.elapsed().as_millis() as u64));
-            }
-        }
         self.pending_seek.take().map(|ms| ms.min(duration_ms))
     }
 
@@ -1580,10 +1564,6 @@ impl Engine {
                     }
                 }
                 PlayerCommand::TogglePause => {}
-                cmd @ PlayerCommand::Transfer { .. } => {
-                    self.apply_meta_command(cmd);
-                    interrupted = true;
-                }
                 PlayerCommand::SetPaused(true) => {
                     self.pending = None;
                     self.state.paused = true;
@@ -1619,9 +1599,6 @@ impl Engine {
     /// Applies commands that don't need an active audio stream. Returns true if
     /// the command changed playback context / requested a new track.
     fn apply_meta_command(&mut self, cmd: PlayerCommand) -> bool {
-        if !matches!(&cmd, PlayerCommand::Transfer { .. }) {
-            self.transfer_sync = None;
-        }
         match cmd {
             PlayerCommand::SkipDjSpeech(skip) => {
                 self.queue.skip_dj_speech = skip;
@@ -1801,26 +1778,6 @@ impl Engine {
                 // Handled by the active/idle loops.
             }
             PlayerCommand::SeekMs(_) | PlayerCommand::SetAbRepeat { .. } => {}
-            PlayerCommand::Transfer { label, uri, tracks, index, position_ms, paused } => {
-                if tracks.is_empty() {
-                    return false;
-                }
-                self.state.playing = false;
-                self.state.paused = paused;
-                self.state.audio_loading = !paused;
-                self.state.error = None;
-                self.state.format_label.clear();
-                self.apply_meta_command(PlayerCommand::Restore {
-                    label, uri, tracks, index, position_ms, volume: self.state.volume,
-                });
-                self.pending = if paused { None } else { self.queue.current_track() };
-                if !paused {
-                    if let Some(uri) = self.queue.current_track().map(|t| t.uri) {
-                        self.transfer_sync = Some((Instant::now(), position_ms, uri));
-                    }
-                }
-                return true;
-            }
             PlayerCommand::Restore {
                 label,
                 uri,

@@ -1092,10 +1092,6 @@ impl Desk {
         }
         if !self.extra.no_connect {
             para(ui, tr(&self.connect.status()));
-            para(
-                ui,
-                tr("Connect uses a private Spotify session, so Discord shows only Rustify."),
-            );
         }
         group(ui, tr("Appearance"));
         let a = row(ui, skin::cards_height(ui.available_width()));

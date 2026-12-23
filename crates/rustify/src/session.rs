@@ -267,7 +267,6 @@ impl Desk {
             },
             connect: connect::Receiver::spawn(
                 s,
-                jobs.clone(),
                 player.clone(),
                 extra.connect_id.clone(),
                 !extra.no_connect && !cfg!(test),
@@ -853,7 +852,7 @@ impl Desk {
         let device = if !self.extra.no_connect && !local.is_playing() && !local.audio_loading
             && self.v.connect_pending.is_none()
         {
-            state.cluster.as_ref().filter(|c| c.active_is_remote(&self.extra.connect_id))
+            state.cluster.as_ref().filter(|c| c.active_is_remote())
                 .map(|c| c.active_device_id.as_str())
         } else { None };
         if let Some((key, ms)) = self.v.remote_ab.tick(&state, device, now_ms(), Instant::now()) {
@@ -867,7 +866,7 @@ impl Desk {
             return None;
         }
         let cluster = self.v.connect.cluster.as_ref()?;
-        if !cluster.active_is_remote(&self.extra.connect_id) {
+        if !cluster.active_is_remote() {
             return None;
         }
         if local.is_playing() || local.audio_loading {
@@ -1154,7 +1153,7 @@ impl Desk {
         }
         if !self.extra.no_connect && self.v.connect.enabled && self.v.connect.connected {
             if let Some(cluster) = self.v.connect.cluster.clone() {
-                if cluster.active_is_remote(&self.extra.connect_id) {
+                if cluster.active_is_remote() {
                     let uris: Vec<String> = std::iter::once(&cluster.player.track)
                         .chain(cluster.player.next.iter())
                         .take(24)
