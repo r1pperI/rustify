@@ -771,6 +771,7 @@ mod imp {
         core::PCWSTR,
         Win32::{
             Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM},
+            System::LibraryLoader::GetModuleHandleW,
             UI::{
                 Shell::{
                     DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass, Shell_NotifyIconW,
@@ -778,9 +779,9 @@ mod imp {
                     NOTIFYICONDATAW,
                 },
                 WindowsAndMessaging::{
-                    AppendMenuW, CreatePopupMenu, DestroyMenu, GetCursorPos, LoadIconW,
+                    AppendMenuW, CreatePopupMenu, DestroyMenu, GetCursorPos, GetSystemMetrics, LoadIconW, LoadImageW,
                     PostMessageW, RegisterWindowMessageW, SendMessageW, SetForegroundWindow,
-                    TrackPopupMenu, HICON, ICON_SMALL, IDI_APPLICATION, MF_SEPARATOR, MF_STRING,
+                    TrackPopupMenu, HICON, ICON_SMALL, IDI_APPLICATION, IMAGE_ICON, LR_DEFAULTCOLOR, MF_SEPARATOR, SM_CXSMICON, MF_STRING,
                     TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_CLOSE, WM_GETICON,
                     WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NCDESTROY, WM_NULL, WM_RBUTTONUP,
                 },
@@ -997,17 +998,18 @@ mod imp {
             return;
         };
         let hwnd = HWND(raw.hwnd.get() as _);
-        let mut icon = HICON(
-            unsafe {
-                SendMessageW(
-                    hwnd,
-                    WM_GETICON,
-                    Some(WPARAM(ICON_SMALL as usize)),
-                    Some(LPARAM(0)),
-                )
-            }
-            .0 as *mut _,
-        );
+        // The program's own icon has a picture for each small size; build.rs stores it as number 1.
+        // SAFETY: a number below 0x10000 stands for a resource, not for a string to read.
+        let own = unsafe {
+            let size = GetSystemMetrics(SM_CXSMICON);
+            GetModuleHandleW(None)
+                .and_then(|exe| LoadImageW(Some(exe.into()), PCWSTR(1 as *const u16), IMAGE_ICON, size, size, LR_DEFAULTCOLOR))
+        };
+        let mut icon = own.map(|h| HICON(h.0)).unwrap_or_default();
+        if icon.0.is_null() {
+            let small = Some(WPARAM(ICON_SMALL as usize));
+            icon = HICON(unsafe { SendMessageW(hwnd, WM_GETICON, small, Some(LPARAM(0))) }.0 as *mut _);
+        }
         if icon.0.is_null() {
             icon = unsafe { LoadIconW(None, IDI_APPLICATION).unwrap_or(HICON::default()) };
         }

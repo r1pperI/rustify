@@ -121,13 +121,21 @@ pub fn welcome_header(ui: &mut Ui, title: &str, subtitle: &str, t: f32, busy: bo
             33
         }));
     }
+    let mark = Id::new("logo");
+    let logo = ui.ctx.try_get::<ImageId>(mark).unwrap_or_else(|| {
+        let picture = chrome::logo();
+        let id = ui.ctx.add_image(picture.width(), picture.height(), picture.into_raw());
+        ui.ctx.set(mark, id);
+        id
+    });
     let mut p = ui.painter();
     for i in -19i32..=19 {
         let n = i.abs() as f32;
-        let (x, width, height, alpha) = if n <= 2. {
-            (i as f32 * 11., 7.8, [58., 39., 20.][n as usize], 1.)
-        } else {
-            // Stagger the peaks on each side without moving the five-bar mark.
+        if n <= 2. {
+            continue;
+        }
+        let (x, width, height, alpha) = {
+            // Stagger the peaks on each side of the logo.
             let level = if moving {
                 let phase = time * 6. + i as f32 * 0.18;
                 let wave = (phase - n * 0.72).sin();
@@ -150,11 +158,13 @@ pub fn welcome_header(ui: &mut Ui, title: &str, subtitle: &str, t: f32, busy: bo
         p.gradient(
             bar,
             Corner::Capsule,
-            if css::spotify() { accent_color() } else { Color::hex(0xffdbff) }.fade(alpha),
-            if css::spotify() { accent_color() } else { Color::hex(0x9670ff) }.fade(alpha),
+            Color::hex(0xff8a9b).fade(alpha),
+            Color::hex(0xff1032).fade(alpha),
             vec2(0.2, 1.),
         );
     }
+    // The picture has a small margin of its own.
+    p.image(Rect::from_center_size(area.center(), Vec2::splat(64.)), 0., logo, rect(0., 0., 1., 1.), Color::WHITE);
     drop(p);
     center(ui, sub(a, 0., 66., w, 38.), title, 30., Weight::Bold, WHITE);
     center(ui, sub(a, 0., 105., w, 24.), subtitle, 14., Weight::Medium, MUTED);
@@ -794,7 +804,7 @@ pub fn right(ui: &mut Ui, a: Rect, s: &str, size: f32, weight: Weight, c: Color)
     text(ui, rect(a.right() - w - 0.5, a.top(), w + 1., a.height()), s, size, weight, c)
 }
 
-/// The five bars of the logo mark the current track; they move while it plays.
+/// Five bars mark the current track; they move while it plays.
 pub fn bars(ui: &mut Ui, mid: Vec2, size: f32, playing: bool) {
     // Low quality is the energy saver.
     let moving = playing && !ui.ctx.theme.reduce_motion && ui.ctx.quality != Quality::Low;
