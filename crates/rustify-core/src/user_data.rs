@@ -138,6 +138,8 @@ pub struct Preferences {
     pub last_position_ms: u64,
     /// Account that owns the saved playback snapshot; empty for older prefs.
     pub last_account: String,
+    /// `soloist.exe` as chosen in the settings. Empty looks next to Rustify.
+    pub soloist_path: String,
     /// Folders scanned for local audio files.
     #[serde(default)]
     pub local_folders: Vec<String>,
@@ -155,6 +157,7 @@ impl Default for Preferences {
             last_track_uri: String::new(),
             last_position_ms: 0,
             last_account: String::new(),
+            soloist_path: String::new(),
             local_folders: Vec::new(),
         }
     }

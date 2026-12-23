@@ -3235,11 +3235,14 @@ dependencies = [
 name = "rustify-player"
 version = "0.1.8"
 dependencies = [
+ "futures-util",
  "rustify-audio",
  "rustify-core",
  "serde",
  "serde_json",
  "tokio",
+ "tokio-tungstenite",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

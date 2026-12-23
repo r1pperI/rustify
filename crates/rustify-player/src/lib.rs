@@ -4,6 +4,8 @@
 
 mod ab_repeat;
 pub use ab_repeat::{AbRepeat, AbRepeatAction, MIN_AB_GAP_MS};
+mod soloist;
+pub use soloist::{SoloistInfo, SoloistStatus, DEVICE_NAME};
 
 use rustify_audio::{DecodedAudio, Player as AudioOutput, StreamDecoder};
 pub use rustify_audio::{EQ_BANDS, EQ_FREQUENCIES, EQ_MAX_DB};

@@ -15,7 +15,7 @@ base64 = "0.22"
 ring = "0.17"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_System_Threading"] }
 zeroize = "1"
 
 [target.'cfg(windows)'.dev-dependencies]

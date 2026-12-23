@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 #[cfg(windows)]
-mod dpapi;
+pub(crate) mod dpapi;
 #[cfg(target_os = "macos")]
 mod keychain;
 

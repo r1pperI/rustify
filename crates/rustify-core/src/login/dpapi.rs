@@ -41,6 +41,14 @@ pub(super) fn decode(bytes: Vec<u8>) -> Result<(StoredSession, bool), SpotifyErr
     }
 }
 
+pub(crate) fn protect(data: &[u8]) -> io::Result<Zeroizing<Vec<u8>>> {
+    transform(data, Operation::Protect)
+}
+
+pub(crate) fn unprotect(data: &[u8]) -> io::Result<Zeroizing<Vec<u8>>> {
+    transform(data, Operation::Unprotect)
+}
+
 enum Operation {
     Protect,
     Unprotect,
