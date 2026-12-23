@@ -674,4 +674,38 @@ mod tests {
         }
         assert_eq!(info, SoloistInfo { days_left: Some(89), version: "2.1.1.8".into(), device_id: "26b3859c-4a00".into(), ..Default::default() });
     }
+
+    #[test]
+    #[ignore = "starts the Soloist named by SOLOIST_PROGRAM with a made-up key, in a profile without one"]
+    fn live_start_and_stop() {
+        assert!(!soloist::has_key(), "not in a profile that is in use");
+        soloist::save_key(&ApiKey::new("made-up-key-0123456789").unwrap()).unwrap();
+        let program = PathBuf::from(std::env::var("SOLOIST_PROGRAM").unwrap());
+        let data = soloist::data_dir(&program).unwrap();
+        let service = Soloist::spawn();
+        let config = Config { program: Some(program), output: None, volume: 20 };
+        let until = |what: &str, done: &dyn Fn(&SoloistInfo) -> bool| {
+            let start = Instant::now();
+            while !done(&service.info()) {
+                assert!(start.elapsed() < Duration::from_secs(20), "{what}: {:?}", service.info());
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            println!("{what}: {} ms, {:?}", start.elapsed().as_millis(), service.info());
+        };
+        let copy = data.join("credentials").join("api_key");
+        service.configure(config.clone(), false);
+        until("pairing", &|i| i.status == SoloistStatus::Pairing && !i.version.is_empty() && i.days_left.is_some() && !i.device_id.is_empty());
+        assert!(copy.is_file());
+        let port = std::fs::read_to_string(data.join("ws.port")).unwrap().trim().to_owned();
+        let open = || std::net::TcpStream::connect(format!("127.0.0.1:{port}")).is_ok();
+        assert!(open());
+        service.configure(config.clone(), true);
+        std::thread::sleep(Duration::from_millis(300));
+        until("restarted", &|i| i.status == SoloistStatus::Pairing);
+        // Removing the key ends it and takes its copy along.
+        soloist::remove_key().unwrap();
+        service.configure(config, true);
+        until("without a key", &|i| i.status == SoloistStatus::NoKey);
+        assert!(!open() && !copy.exists());
+    }
 }

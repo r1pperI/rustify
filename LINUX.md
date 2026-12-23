@@ -236,8 +236,7 @@ sudo apt install libasound2t64 libssl3t64 libxkbcommon0 libwayland-client0 \
 ## Data
 
 Settings, session, and cache: `~/.local/share/rustify` (`$XDG_DATA_HOME/rustify`).
-Login uses the in-app OAuth device flow; the Windows Spotify session and
-`dbrts` are not used on Linux.
+Login uses the in-app OAuth device flow.
 
 ## What works
 

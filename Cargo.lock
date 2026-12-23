@@ -3053,9 +3053,7 @@ dependencies = [
  "base64 0.22.1",
  "bytes",
  "encoding_rs",
- "futures-channel",
  "futures-core",
- "futures-util",
  "h2",
  "http",
  "http-body",
@@ -3156,7 +3154,7 @@ dependencies = [
 
 [[package]]
 name = "rustify"
-version = "0.1.8"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "block2 0.6.2",
@@ -3171,7 +3169,6 @@ dependencies = [
  "protobuf",
  "protobuf-codegen",
  "reqwest",
- "ring",
  "rust-glass",
  "rust_h264",
  "rustify-core",
@@ -3189,7 +3186,7 @@ dependencies = [
 
 [[package]]
 name = "rustify-audio"
-version = "0.1.8"
+version = "0.2.0"
 dependencies = [
  "claxon",
  "cpal",
@@ -3203,7 +3200,7 @@ dependencies = [
 
 [[package]]
 name = "rustify-cli"
-version = "0.1.8"
+version = "0.2.0"
 dependencies = [
  "rustify-audio",
  "rustify-core",
@@ -3215,7 +3212,7 @@ dependencies = [
 
 [[package]]
 name = "rustify-core"
-version = "0.1.8"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "reqwest",
@@ -3233,7 +3230,7 @@ dependencies = [
 
 [[package]]
 name = "rustify-player"
-version = "0.1.8"
+version = "0.2.0"
 dependencies = [
  "futures-util",
  "rustify-audio",
@@ -3247,7 +3244,7 @@ dependencies = [
 
 [[package]]
 name = "rustify-proto"
-version = "0.1.8"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",

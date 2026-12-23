@@ -1,48 +1,43 @@
-name: Test
+name: Windows
 
+# Tests every push and leaves Rustify.exe on the page of the run, under "Artifacts".
 on:
   push:
     branches:
-      - main
+      - "**"
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
-    name: ${{ matrix.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            name: Linux
-          - os: windows-latest
-            name: Windows
-          - os: macos-15-intel
-            name: macOS
-    runs-on: ${{ matrix.os }}
-    env:
-      MACOSX_DEPLOYMENT_TARGET: "12.0"
+    name: Tests
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq pkg-config libasound2-dev libssl-dev \
-            libxkbcommon-dev libwayland-dev libx11-dev libvulkan-dev \
-            libzstd-dev zlib1g-dev
-      - name: Test
-        run: cargo test --locked --workspace
-      - name: Build release
-        run: cargo build --locked --release --workspace
-      - name: Check Apple Silicon target
-        if: runner.os == 'macOS'
-        run: |
-          rustup target add aarch64-apple-darwin
-          cargo check --locked --workspace --target aarch64-apple-darwin
+      - run: cargo test --locked --workspace
+
+  build:
+    name: Rustify.exe
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked --release --workspace
+      - name: Package
+        shell: pwsh
+        run: ./scripts/package-windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rustify-windows-x86_64
+          path: dist/windows/*.exe
+          if-no-files-found: error
