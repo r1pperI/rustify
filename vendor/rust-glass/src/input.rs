@@ -56,6 +56,10 @@ pub enum Event {
     PointerUp,
     /// The secondary button went down.
     SecondaryDown,
+    /// The wheel went down as a button.
+    MiddleDown,
+    /// The wheel went up as a button.
+    MiddleUp,
     /// The mouse back (X1) button was pressed.
     Back,
     /// The mouse forward (X2) button was pressed.
@@ -105,6 +109,12 @@ pub struct Input {
     pub released: bool,
     /// The secondary button went down this frame.
     pub secondary_clicked: bool,
+    /// The wheel is down as a button.
+    pub middle_down: bool,
+    /// The wheel went down as a button this frame.
+    pub middle_pressed: bool,
+    /// The wheel went up as a button this frame.
+    pub middle_released: bool,
     /// The mouse back button was pressed this frame.
     pub back: bool,
     /// The mouse forward button was pressed this frame.
@@ -143,6 +153,8 @@ impl Input {
         self.pressed = false;
         self.released = false;
         self.secondary_clicked = false;
+        self.middle_pressed = false;
+        self.middle_released = false;
         self.back = false;
         self.forward = false;
         self.double_clicked = false;
@@ -184,6 +196,8 @@ impl Input {
                     }
                 }
                 Event::SecondaryDown => self.secondary_clicked = true,
+                Event::MiddleDown => (self.middle_pressed, self.middle_down) = (true, true),
+                Event::MiddleUp => (self.middle_released, self.middle_down) = (true, false),
                 Event::Back => self.back = true,
                 Event::Forward => self.forward = true,
                 Event::Scroll(d) => self.scroll += *d,
@@ -197,6 +211,7 @@ impl Input {
                 Event::Modifiers(m) => self.modifiers = *m,
                 Event::Focus(f) => {
                     self.focused = *f;
+                    self.middle_down &= *f;
                     if !*f && self.down {
                         self.down = false;
                         self.released = true;

@@ -93,6 +93,8 @@ pub enum Cursor {
     Grab,
     /// A horizontal resize arrow.
     ResizeHorizontal,
+    /// The content follows the pointer.
+    Move,
     /// The widget is disabled.
     NotAllowed,
 }
@@ -308,7 +310,9 @@ pub struct Context {
     hits: Vec<Hit>,
     prev_hits: Vec<Hit>,
     pub(crate) hovered: Option<Id>,
-    scroll_target: [Option<Id>; 2],
+    pub(crate) scroll_target: [Option<Id>; 2],
+    pub(crate) glide: Option<crate::glide::Glide>,
+    pub(crate) glide_areas: Vec<(Id, [bool; 2])>,
     pub(crate) active: Option<Id>,
     pub(crate) focus: Option<Id>,
     focus_by_key: bool,
@@ -398,6 +402,8 @@ impl Context {
             prev_hits: Vec::new(),
             hovered: None,
             scroll_target: [None; 2],
+            glide: None,
+            glide_areas: Vec::new(),
             active: None,
             focus: None,
             focus_by_key: false,
@@ -507,6 +513,7 @@ impl Context {
                 }
             }
         }
+        self.step_glide();
         if self.input.pressed {
             self.focus_by_key = false;
             if self.hovered != self.focus {
@@ -545,6 +552,7 @@ impl Context {
             _ => None,
         };
         crate::widgets::toast::show_toasts(self);
+        self.show_glide();
         if self.input.released || !self.input.down {
             self.active = None;
             if self.drag.take().is_some() {

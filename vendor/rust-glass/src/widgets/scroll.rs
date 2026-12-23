@@ -213,6 +213,10 @@ impl ScrollArea {
         });
         let wheel = ui.ctx.scroll_area_axes(id, view.intersect(ui.clip), ui.layer, self.x, self.y);
         let wheel = [wheel.x, wheel.y];
+        if max[0] > 1.0 || max[1] > 1.0 {
+            ui.ctx.glides(id, [self.x && max[0] > 1.0, self.y && max[1] > 1.0]);
+        }
+        let gliding = ui.ctx.is_gliding(id);
         let limit = if ui.ctx.theme.reduce_motion { 0.5 } else { 46.0 };
         let mut shown = [0.0; 2];
         for a in 0..2 {
@@ -225,6 +229,9 @@ impl ScrollArea {
                 ax.target -= wheel[a];
                 s.last_move = ui.ctx.time;
                 ui.ctx.add_scroll_energy(wheel[a] * 0.004);
+            }
+            if gliding {
+                ax.target = ax.target.clamp(0.0, max[a]);
             }
             // Past the ends the target is pulled back, so it gives and returns.
             let over = ax.target - ax.target.clamp(0.0, max[a]);

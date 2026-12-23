@@ -39,6 +39,7 @@ pub mod accessibility;
 pub mod animation;
 pub mod app;
 mod clipboard;
+mod glide;
 pub mod color;
 pub mod context;
 pub mod geometry;
