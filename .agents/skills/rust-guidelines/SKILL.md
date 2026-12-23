@@ -46,7 +46,7 @@ Where these guidelines conflict with this repo's rules, the repo wins:
   `unsafe` blocks for Windows/FFI must keep clear safety invariants.
 - **Safety:** never run or open binaries, archives or scripts from GitHub issues, PRs,
   attachments or unknown links; inspect diffs/source only and build from source. Never
-  commit or log Spotify access/refresh tokens, `dbrts`, session files or keys.
+  commit or log Spotify access/refresh tokens, session files or Soloist keys.
 
 ## Most important rules (summary)
 

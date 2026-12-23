@@ -11,124 +11,128 @@
 </p>
 
 <p align="center">
-  <strong>Нативный клиент Spotify для Windows на Rust: свой интерфейс Liquid Glass, музыка через официальный Spotify Soloist.</strong>
+  <strong>Лёгкий плеер для Spotify на Windows, написанный на Rust. Музыку играет официальный Spotify Soloist.</strong>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/platform-Windows-5A67D8?style=flat-square" alt="Платформа: Windows">
-  <img src="https://img.shields.io/badge/Rust-2021-000000?style=flat-square&logo=rust&logoColor=white" alt="Rust 2021">
+  <a href="https://github.com/r1pperI/rustify/actions/workflows/test.yml"><img src="https://github.com/r1pperI/rustify/actions/workflows/test.yml/badge.svg?branch=soloist-engine" alt="Сборка для Windows"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20x64-5A67D8?style=flat-square" alt="Платформа: Windows x64">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/r1pperI/rustify?style=flat-square" alt="Лицензия MIT"></a>
-  <a href="https://buymeacoffee.com/Davidonchik"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?style=flat-square&amp;logo=buymeacoffee&amp;logoColor=black" alt="Buy Me a Coffee"></a>
-  <a href="https://t.me/rustify_official"><img src="https://img.shields.io/badge/Telegram-@rustify__official-26A5E4?style=flat-square&amp;logo=telegram&amp;logoColor=white" alt="Telegram: @rustify_official"></a>
 </p>
 
 <p align="center">
-  <a href="#скачать"><strong>Скачать</strong></a>
-  &nbsp;·&nbsp;
-  <a href="https://buymeacoffee.com/Davidonchik"><strong>Угостить кофе</strong></a>
-  &nbsp;·&nbsp;
-  <a href="https://t.me/rustify_official">Telegram</a>
+  <img src="docs/screenshots/home.png" alt="Главная страница и текст песни. Названия на снимке выдуманы" width="100%">
 </p>
 
-<p align="center">
-  <img src="docs/screenshots/home.png" alt="Главный экран Rustify" width="100%">
-</p>
+У Rustify свой интерфейс, и приложение Spotify на ПК ему не нужно. Музыку в фоне загружает и играет [Spotify Soloist](https://developer.spotify.com/documentation/soloist), небольшой плеер Spotify без окна, а Rustify им управляет. Файлы Spotify Rustify не расшифровывает.
 
-Это форк [Davidonchik/rustify](https://github.com/Davidonchik/rustify). Он не расшифровывает файлы Spotify: музыку загружает и играет [Spotify Soloist](https://developer.spotify.com/documentation/soloist), а Rustify им управляет. Rustify не связан со Spotify AB.
+Это независимый проект. Spotify его не создавал и не одобрял.
+
+## Что понадобится
+
+- Windows 10 или 11, 64-разрядная.
+- **Spotify Premium** для музыки Spotify: ключ Soloist Spotify даёт только аккаунтам с Premium. Без Premium Rustify играет музыкальные файлы с компьютера.
+- Телефон или другое устройство с приложением Spotify в той же сети. Он нужен один раз, чтобы подключить Soloist.
 
 ## Скачать
 
-Каждый push собирает `Rustify.exe` для Windows x64. Откройте последний запуск в [Actions](https://github.com/r1pperI/rustify/actions/workflows/test.yml) и скачайте `Rustify-windows-x86_64` из раздела **Artifacts** (GitHub попросит войти). Внутри портативный `.exe` и **Setup**. Версии с тегом лежат в [Releases](https://github.com/r1pperI/rustify/releases).
+Готовые версии лежат в [Releases](https://github.com/r1pperI/rustify/releases).
 
-## Настройка Soloist
+Если там пока пусто, возьмите свежую сборку: откройте последний успешный запуск в [Actions](https://github.com/r1pperI/rustify/actions/workflows/test.yml) и скачайте **Rustify-windows-x86_64** из раздела **Artifacts**. GitHub попросит войти.
 
-Нужен Spotify Premium.
+Внутри две программы. **Setup** устанавливает Rustify для вашей учётной записи Windows, второй `.exe` работает без установки. Они не подписаны, поэтому SmartScreen в Windows может показать предупреждение.
 
-1. Запустите Rustify и войдите в Spotify.
-2. На главной нажмите **Установить**. Rustify скачает Soloist с сервера Spotify, проверит подпись Spotify и положит его в `%LOCALAPPDATA%\rustify\soloist`. В состав Rustify Soloist не входит. Если он у вас уже есть, нажмите **Выбрать…** и укажите `soloist.exe`.
-3. Нажмите **Получить**, создайте [ключ Soloist](https://developer.spotify.com/dashboard/soloist) в своём аккаунте с Premium и скопируйте его.
-4. Нажмите **Вставить** в Rustify.
-5. Один раз: откройте Spotify на телефоне в той же сети, включите песню, нажмите значок устройств и выберите **Rustify**.
+## Первый запуск
 
-Без Premium Rustify сообщит об этом на главной и будет играть только музыкальные файлы с компьютера.
+<p align="center">
+  <img src="docs/screenshots/setup-ru.png" alt="Три шага на главной" width="80%">
+</p>
 
-Каждая сборка Soloist работает 90 дней. За 14 дней до конца срока Rustify сам скачает новую и запустит её, когда музыка не играет. Ключ и вход сохранятся. Свои данные Soloist хранит в папке `rustify-data` рядом с `soloist.exe`.
+Запустите Rustify и войдите в Spotify. На главной появятся три шага:
+
+1. **«Установить».** Rustify скачает Soloist с сервера Spotify и проверит подпись Spotify. Если Soloist у вас уже есть, нажмите **«Выбрать…»** и укажите `soloist.exe`.
+2. **«Получить».** Создайте на сайте Spotify [ключ Soloist](https://developer.spotify.com/dashboard/soloist) в своём аккаунте с Premium, скопируйте его и нажмите в Rustify **«Вставить»**. Ключ личный, никому его не передавайте.
+3. **Выбор Rustify в приложении Spotify.** Включите песню на телефоне, нажмите значок устройств и выберите **Rustify**. Если Windows спросит про доступ Soloist к сети, разрешите.
+
+Дальше достаточно открывать только Rustify: Soloist он запускает и закрывает сам.
+
+Каждая сборка Soloist работает 90 дней. За 14 дней до конца Rustify сам скачает новую и запустит её, когда музыка не играет.
 
 ## Возможности
 
-- вход через OAuth Device Flow;
-- главная страница с фильтрами, поиск, медиатека, плейлисты, альбомы, исполнители и подкасты;
-- очередь, перемешивание, повтор и автовоспроизведение, без пауз между треками;
-- локальные файлы;
-- две версии интерфейса, Spotify и Liquid Glass: выбор при первом запуске и в настройках;
-- тексты песен из Spotify и LRCLIB с подсветкой по словам, по строкам или заливкой;
-- Canvas и Discord Rich Presence со встроенным приложением;
-- системные мультимедийные клавиши и управление с гарнитуры;
-- Spotify DJ для подходящих аккаунтов Premium: откройте DJ рядом с ползунком громкости, затем введите запрос, выберите подсказку или позвольте DJ выбрать самому. Используйте **Skip speech**, чтобы пропустить одну вставку, или **Auto-skip voice**, чтобы пропускать их все автоматически;
-- [Spotify Connect (бета)](#spotify-connect-бета) для двустороннего управления воспроизведением и переключения устройств;
-- единственный запущенный экземпляр: повторный запуск Rustify выводит открытое окно на передний план, а переустановка автоматически закрывает его;
-- портативный `.exe` и установщик для текущего пользователя.
+- Главная, поиск, медиатека, плейлисты, альбомы, исполнители и подкасты
+- Очередь, перемешивание, повтор и автовоспроизведение
+- Тексты песен из Spotify и LRCLIB с подсветкой по ходу песни
+- Музыкальные файлы с компьютера
+- Два вида, Liquid Glass и Spotify: выбор при первом запуске и в настройках
+- Ползунок громкости с мелким шагом на тихих уровнях
+- Мини-плеер, мультимедийные клавиши и управление с гарнитуры
+- Видео Canvas и Discord Rich Presence
+- Spotify DJ для аккаунтов, где он доступен: реплики можно пропускать по одной или все сразу
+- [Spotify Connect](#spotify-connect-бета) для управления другими устройствами
+- Русский, английский, немецкий, польский и испанский языки
 
-## Discord Rich Presence
+<p align="center">
+  <img src="docs/screenshots/playlist.png" alt="Плейлист. Названия на снимке выдуманы" width="100%">
+</p>
 
-Откройте десктопное приложение Discord и включите **Settings → Discord Rich Presence → Share listening activity** в Rustify. Rustify использует собственное зарегистрированное приложение Discord (`1583970475883626640`) через [настольный RPC Discord](https://docs.discord.com/developers/discord-social-sdk/development-guides/setting-rich-presence#rich-presence-without-authentication). Токен бота или отдельный лаунчер не нужны.
-
-Активность показывает название трека, исполнителя и прогресс воспроизведения. Для публичных треков и эпизодов Spotify нажатие на название или обложку открывает их в Spotify. Кнопка **GitHub** открывает [репозиторий Rustify](https://github.com/Davidonchik/rustify). Discord показывает эту кнопку только другим пользователям. При паузе таймер скрывается, при остановке воспроизведения активность очищается. Кто её видит, зависит от настроек Activity Privacy в Discord.
-
-О прослушиваниях в Spotify сообщает сам Soloist, как и другие приложения Spotify.
+В фоне Rustify рисует 30 кадров в секунду, чтобы меньше нагружать компьютер. В настройках частоту можно снизить ещё.
 
 ## Spotify Connect (бета)
 
-Войдите в один и тот же аккаунт Spotify на обоих устройствах и включите **Settings → Playback → Spotify Connect (beta)** в Rustify.
+Включите **Настройки → Воспроизведение → Spotify Connect (бета)** и войдите на обоих устройствах в один аккаунт Spotify.
 
 - Чтобы управлять Rustify с телефона, выберите **Rustify** в списке устройств Spotify.
-- Чтобы управлять другим устройством из Rustify, запустите воспроизведение на нём и используйте панель плеера Rustify.
-- Чтобы перенести воспроизведение, нажмите **Connect** в панели плеера и выберите устройство.
+- Чтобы управлять другим устройством, включите музыку на нём и пользуйтесь панелью плеера Rustify.
+- Чтобы перенести музыку, откройте **«Устройства»** в меню **«…»** на панели плеера и выберите нужное.
 
-Удалённое управление громкостью зависит от устройства. Если ползунок неактивен, изменяйте громкость на устройстве, которое воспроизводит музыку.
+Некоторые устройства не дают менять свою громкость. Тогда ползунок неактивен.
 
-## Установка в Windows
+## Discord Rich Presence
 
-Запустите портативный `.exe` напрямую или установите Rustify в свой аккаунт Windows через **Setup**.
+Откройте приложение Discord на компьютере и включите **Настройки → Discord Rich Presence → Делиться активностью прослушивания**.
 
-Откройте **Setup** или выберите **Settings → Install Rustify** в портативной копии. Папка по умолчанию — `%LOCALAPPDATA%\Programs\Rustify`. Нажмите на индикатор свободного места, чтобы выбрать другой диск, или **Browse**, чтобы указать папку. Полоса показывает, сколько места занято. Setup добавляет ярлык в меню «Пуск» и по умолчанию ярлык на рабочем столе. После установки Rustify запускается автоматически. Скачанный установщик можно удалить.
+Discord покажет название, исполнителя и ход песни. Нажатие на название или обложку общедоступной песни открывает её в Spotify, а кнопка **GitHub** ведёт в этот репозиторий. На паузе таймер скрывается. Кто видит активность, зависит от настроек конфиденциальности Discord.
 
-Rustify не проверяет обновления. Переустановка закрывает все открытые окна Rustify перед заменой приложения, а повторный запуск уже открытого Rustify выводит его окно на передний план. Чтобы удалить приложение, откройте **Settings → Apps → Installed apps** в Windows. Удаление сохраняет локальные данные и вход в аккаунт. Если нужно удалить и сохранённую сессию Rustify, сначала выйдите из аккаунта.
+## Установка, обновление и удаление
+
+- **Setup** ставит программу в `%LOCALAPPDATA%\Programs\Rustify`, если не выбрать другой диск или папку. Портативную копию можно установить через **Настройки → Установить Rustify**.
+- **Сам Rustify не обновляется.** Скачайте новую версию и установите поверх старой. Настройки, ключ и вход сохранятся.
+- **Чтобы удалить программу,** откройте список установленных приложений Windows. Ваши данные останутся в `%LOCALAPPDATA%\rustify`. Чтобы стереть и вход с ключом, сначала нажмите в настройках Rustify **«Выйти»** и **«Удалить»**.
+
+## Данные и конфиденциальность
+
+- Настройки и сеанс Spotify лежат в `%LOCALAPPDATA%\rustify`.
+- Ключ Soloist хранится там же в файле `soloist.key`. Windows шифрует его для вашей учётной записи. В Soloist ключ передаётся через стандартный ввод, а не в командной строке, и в журналы не попадает.
+- Soloist хранит свою копию ключа и вход в папке `rustify-data` рядом с `soloist.exe`. Открыть её могут только ваша учётная запись Windows и система.
+- Rustify общается с Soloist через соединение, доступное только с этого компьютера.
+- О прослушиваниях в Spotify сообщает Soloist, как и приложения самого Spotify.
+- В `connect.log` записываются время, события подключения и коды ответов, но не токены, ID устройств и названия песен.
+
+## Ограничения
+
+- В Soloist нет эквалайзера, эффектов, спектра, переходов, выбора качества и громкости выше 100%, поэтому в Rustify они скрыты.
+- Скачать музыку Spotify для прослушивания без интернета нельзя.
+- В других приложениях Spotify виден играющий трек, но не очередь Rustify.
+- **Каталог, поиск и медиатека работают через внутренние интерфейсы Spotify,** а не через публичный Web API. Spotify может изменить или закрыть их в любой момент.
+- Видео не поддерживается.
 
 ## Сборка из исходников
 
 Нужны Rust и инструменты MSVC с Windows SDK.
 
-```sh
-cargo build --locked --release --workspace
+```powershell
 cargo test --locked --workspace
+cargo build --locked --release --workspace
+.\scripts\package-windows.ps1
 ```
 
-После этого `.\scripts\package-windows.ps1` создаёт портативную версию и Setup в `dist\windows`. Файлы сборки для Linux и macOS остались от исходного проекта и здесь не поддерживаются.
+Последняя команда создаёт портативную версию и Setup в `dist\windows`. GitHub делает то же самое при каждом push, а тег вида `v0.2.0` публикует версию в Releases.
 
-## Поддержка
+Файлы сборки для Linux и macOS остались от исходного проекта и здесь не поддерживаются.
 
-Rustify — бесплатный независимый проект. Если он вам полезен, поддержите разработку на [Buy Me a Coffee](https://buymeacoffee.com/Davidonchik).
+## Авторы и лицензия
 
-## Сообщество
+Rustify – форк [Davidonchik/rustify](https://github.com/Davidonchik/rustify), интерфейс создал автор исходного проекта. Поддержать его можно на [Buy Me a Coffee](https://buymeacoffee.com/Davidonchik). С вопросами об этой версии обращайтесь в [этот репозиторий](https://github.com/r1pperI/rustify), а не к нему.
 
-Обновления и обсуждение: [Telegram — @rustify_official](https://t.me/rustify_official).
-
-## Данные и конфиденциальность
-
-- Настройки и сеанс Spotify лежат в `%LOCALAPPDATA%\rustify`. Там же в файле `soloist.key` хранится ключ Soloist, зашифрованный через Windows DPAPI для вашей учётной записи. В Soloist ключ передаётся через стандартный ввод, а не в командной строке, и в журналы не попадает.
-- Soloist хранит свою копию ключа и сеанс в папке `rustify-data`. Открыть её могут только ваша учётная запись Windows и система. Кнопка **Удалить** в настройках стирает обе копии ключа.
-- Rustify общается с Soloist через WebSocket, доступный только с этого компьютера.
-- Spotify Connect показывает другие ваши устройства и управляет ими. Отключается в разделе «Воспроизведение» настроек.
-- В `connect.log` записываются время, события подключения и коды ответов, без токенов, ID устройств и названий песен. При 64 КиБ файл начинается заново.
-
-## Ограничения
-
-- В Soloist нет эквалайзера, эффектов, спектра, переходов, громкости выше 100% и выбора качества, поэтому в Rustify они скрыты.
-- В других приложениях Spotify виден играющий трек, но не очередь Rustify.
-- Каталог, поиск и медиатека по-прежнему работают через внутренние интерфейсы Spotify, а не через публичный Web API.
-- Видео не поддерживается.
-
-## Лицензия и сторонние ресурсы
-
-Код распространяется по лицензии [MIT](LICENSE). Spotify Soloist – программа Spotify со своими условиями, в этот репозиторий она не входит.
+Код распространяется по лицензии [MIT](LICENSE). Spotify Soloist – программа Spotify со своими условиями. В этот репозиторий и в сборки Rustify она не входит.

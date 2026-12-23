@@ -1,5 +1,7 @@
 # Rustify for macOS
 
+> This page describes the [original project](https://github.com/Davidonchik/rustify). This fork is made and tested for Windows only, and its macOS packaging is not maintained.
+
 Download the universal DMG or ZIP from [Releases](https://github.com/Davidonchik/rustify/releases/latest).
 Both support Apple Silicon and Intel Macs running macOS 12 or later.
 

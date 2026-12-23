@@ -1,5 +1,7 @@
 # Rustify for Linux
 
+> This page describes the [original project](https://github.com/Davidonchik/rustify). This fork is made and tested for Windows only, and its Linux packaging is not maintained.
+
 Download a package for x86_64 from [Releases](https://github.com/Davidonchik/rustify/releases/latest).
 See the [installation commands](https://github.com/Davidonchik/rustify#download) for Debian, Fedora, Arch, and AppImage.
 
