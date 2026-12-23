@@ -1410,7 +1410,7 @@ async fn zoom_in_settings() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
 async fn soloist_is_set_up() {
-    for (size, tag, language) in [(SMALL, "small", Language::Russian), (NORMAL, "normal", Language::English)] {
+    for (size, tag, language) in [(SMALL, "small", Language::Russian), (SMALL, "ukrainian", Language::Ukrainian), (NORMAL, "normal", Language::English)] {
         let mut w = Walk::new(size).await;
         i18n::set(language);
         w.go(Route::home()).await;
@@ -1451,6 +1451,24 @@ async fn soloist_is_set_up() {
         w.wait().await;
         assert!(w.desk().route == Route::Files);
     }
+    i18n::set(Language::English);
+}
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
+async fn languages_start_with_ukrainian() {
+    let mut w = Walk::playing(NORMAL).await;
+    w.go(Route::Settings).await;
+    w.click("English");
+    w.frames(30);
+    let tops: Vec<f32> = Language::ALL.iter().map(|l| w.node(l.native_name()).expect("every language is in view").rect.top()).collect();
+    assert!(tops.windows(2).all(|t| t[0] < t[1]), "{tops:?}");
+    w.save("b0-languages");
+    w.click("Українська");
+    w.wait().await;
+    assert_eq!((i18n::current(), w.desk().extra.language), (Language::Ukrainian, Some(Language::Ukrainian)));
+    w.save("b1-ukrainian-settings");
+    w.go(Route::home()).await;
+    w.save("b2-ukrainian-home");
     i18n::set(Language::English);
 }
 #[tokio::test(flavor = "multi_thread")]

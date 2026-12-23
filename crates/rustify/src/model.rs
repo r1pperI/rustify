@@ -898,10 +898,10 @@ fn civil_from_days(z: i64) -> (i64, i64, i64) {
 
 fn ago_key(lang: Language, n: i64, unit: &str) -> String {
     let one = match lang {
-        Language::Russian => n % 10 == 1 && n % 100 != 11,
+        Language::Ukrainian | Language::Russian => n % 10 == 1 && n % 100 != 11,
         _ => n == 1,
     };
-    let few = matches!(lang, Language::Russian | Language::Polish) && {
+    let few = matches!(lang, Language::Ukrainian | Language::Russian | Language::Polish) && {
         let last = n % 10;
         let last2 = n % 100;
         (2..=4).contains(&last) && !(12..=14).contains(&last2)
@@ -910,7 +910,7 @@ fn ago_key(lang: Language, n: i64, unit: &str) -> String {
         format!("{{count}} {unit} ago")
     } else if few {
         format!("{{count}} {unit}s few ago")
-    } else if matches!(lang, Language::Russian | Language::Polish) {
+    } else if matches!(lang, Language::Ukrainian | Language::Russian | Language::Polish) {
         format!("{{count}} {unit}s many ago")
     } else {
         format!("{{count}} {unit}s ago")

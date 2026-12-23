@@ -356,6 +356,8 @@ mod tests {
         assert!(include_str!("../../../RELEASE_NOTES.md")
             .starts_with(&format!("# Rustify {CURRENT_VERSION}")));
         assert!((1..=3).contains(&highlights().count()));
+        // Each gets a single line of the window and is drawn as it is.
+        assert!(highlights().all(|line| line.chars().count() <= 48 && !line.contains(['*', '[', '`'])));
     }
 
     #[test]

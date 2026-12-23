@@ -935,7 +935,7 @@ impl Desk {
         let picked = ui.in_rect("language", b, |ui| {
             ComboBox::new(&mut selected, &names)
                 .width(b.width())
-                .max_height(220.)
+                .max_height(230.)
                 .show(ui)
         });
         if picked {

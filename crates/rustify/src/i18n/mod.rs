@@ -7,6 +7,7 @@ use std::sync::OnceLock;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Language {
+    Ukrainian,
     #[default]
     English,
     Russian,
@@ -16,7 +17,9 @@ pub enum Language {
 }
 
 impl Language {
-    pub const ALL: [Self; 5] = [
+    /// In the order of the language picker.
+    pub const ALL: [Self; 6] = [
+        Self::Ukrainian,
         Self::English,
         Self::Russian,
         Self::Polish,
@@ -27,6 +30,7 @@ impl Language {
     /// Name shown in the language picker, always in that language.
     pub fn native_name(self) -> &'static str {
         match self {
+            Self::Ukrainian => "Українська",
             Self::English => "English",
             Self::Russian => "Русский",
             Self::Polish => "Polski",
@@ -36,13 +40,7 @@ impl Language {
     }
 
     pub fn index(self) -> usize {
-        match self {
-            Self::English => 0,
-            Self::Russian => 1,
-            Self::Polish => 2,
-            Self::German => 3,
-            Self::Spanish => 4,
-        }
+        self as usize
     }
 
     pub fn from_index(i: usize) -> Self {
@@ -57,6 +55,7 @@ impl Language {
             .unwrap_or("")
             .to_ascii_lowercase();
         match code.as_str() {
+            "uk" => Self::Ukrainian,
             "ru" | "be" | "kk" => Self::Russian,
             "pl" => Self::Polish,
             "de" => Self::German,
@@ -78,6 +77,7 @@ impl Language {
             }
             let lang = unsafe { GetUserDefaultUILanguage() };
             return match lang & 0x03ff {
+                0x22 => Self::Ukrainian,
                 0x19 => Self::Russian,
                 0x15 => Self::Polish,
                 0x07 => Self::German,
@@ -114,12 +114,14 @@ impl Language {
 type Catalog = HashMap<String, String>;
 
 fn catalog(lang: Language) -> Option<&'static Catalog> {
+    static UK: OnceLock<Catalog> = OnceLock::new();
     static RU: OnceLock<Catalog> = OnceLock::new();
     static PL: OnceLock<Catalog> = OnceLock::new();
     static DE: OnceLock<Catalog> = OnceLock::new();
     static ES: OnceLock<Catalog> = OnceLock::new();
     let (cell, a, b) = match lang {
         Language::English => return None,
+        Language::Ukrainian => (&UK, include_str!("uk_a.json"), include_str!("uk_b.json")),
         Language::Russian => (&RU, include_str!("ru_a.json"), include_str!("ru_b.json")),
         Language::Polish => (&PL, include_str!("pl_a.json"), include_str!("pl_b.json")),
         Language::German => (&DE, include_str!("de_a.json"), include_str!("de_b.json")),
@@ -133,7 +135,7 @@ fn catalog(lang: Language) -> Option<&'static Catalog> {
     }))
 }
 
-static CURRENT: AtomicU8 = AtomicU8::new(0);
+static CURRENT: AtomicU8 = AtomicU8::new(Language::English as u8);
 
 pub fn current() -> Language {
     Language::from_index(CURRENT.load(Ordering::Relaxed) as usize)
@@ -196,7 +198,7 @@ pub fn format_count(n: u64) -> String {
         // Spanish and Polish leave four-digit numbers ungrouped.
         Language::Spanish | Language::Polish if n < 10_000 => n.to_string(),
         Language::German | Language::Spanish => text.replace(',', "."),
-        Language::Russian | Language::Polish => text.replace(',', "\u{a0}"),
+        Language::Ukrainian | Language::Russian | Language::Polish => text.replace(',', "\u{a0}"),
     }
 }
 
@@ -230,6 +232,7 @@ mod tests {
 
     #[test]
     fn locales_map_to_supported_languages() {
+        assert_eq!(Language::from_locale("uk_UA.UTF-8"), Language::Ukrainian);
         assert_eq!(Language::from_locale("ru_RU.UTF-8"), Language::Russian);
         assert_eq!(Language::from_locale("pl-PL"), Language::Polish);
         assert_eq!(Language::from_locale("de_DE"), Language::German);
@@ -240,6 +243,7 @@ mod tests {
 
     #[test]
     fn native_names_and_indices_round_trip() {
+        assert_eq!(Language::ALL[..3], [Language::Ukrainian, Language::English, Language::Russian]);
         assert_eq!(Language::Russian.native_name(), "Русский");
         assert_eq!(Language::Polish.native_name(), "Polski");
         for (i, language) in Language::ALL.into_iter().enumerate() {
@@ -258,11 +262,12 @@ mod tests {
             let map = catalog(language).expect("catalog");
             assert!(map.len() > 100, "{language:?} catalog too small");
             assert_eq!(map.len(), base.len(), "{language:?} key count");
-            for (key, translation) in base {
+            for key in base.keys() {
                 let value = map
                     .get(key)
                     .unwrap_or_else(|| panic!("{language:?} missing {key:?}"));
                 assert!(!value.trim().is_empty(), "{language:?} empty {key:?}");
+                assert!(!value.contains("??"), "{language:?} lost the letters of {key:?}");
                 let placeholders = |s: &str| {
                     let mut found: Vec<String> = s
                         .split('{')
@@ -274,7 +279,7 @@ mod tests {
                 };
                 assert_eq!(
                     placeholders(key),
-                    placeholders(translation),
+                    placeholders(value),
                     "{language:?} placeholders for {key:?}"
                 );
             }
@@ -283,7 +288,7 @@ mod tests {
 
     #[test]
     fn generic_labels_are_translated_but_names_are_not() {
-        for language in Language::ALL.into_iter().skip(1) {
+        for language in Language::ALL.into_iter().filter(|l| *l != Language::English) {
             for key in [
                 "Album",
                 "Artist",
@@ -323,6 +328,7 @@ mod tests {
 
     #[test]
     fn translates_core_labels_and_templates() {
+        assert_eq!(lookup(Language::Ukrainian, "Settings"), Some("Налаштування"));
         assert_eq!(lookup(Language::Russian, "Settings"), Some("Настройки"));
         assert_eq!(lookup(Language::Polish, "Language"), Some("Język"));
         assert_eq!(lookup(Language::German, "Settings"), Some("Einstellungen"));
