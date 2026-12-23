@@ -26,6 +26,10 @@ pub enum Event {
     UpdateReady(Result<rustify_core::update::Swapped, rustify_core::soloist_install::Failure>),
     Scanned(bool),
     Cache(Option<u64>),
+    /// The file of a picture that is shown large turned out to be small.
+    SmallArt(String),
+    /// The cover of the first song of a mix.
+    SongArt(String, ImageSet),
     ArtistYear(String, Option<u32>),
     DjAccess(Option<bool>),
     Radio(String, String, u64, Result<Vec<Track>, &'static str>),
@@ -58,6 +62,19 @@ impl Jobs {
             let pf = Pathfinder::new(j.api.clone());
             let year = rustify_core::catalog::load_artist_first_year(&pf, &uri, total).await;
             j.send(Event::ArtistYear(uri, year));
+        });
+    }
+    /// Asks for the cover of the first song in a playlist or an album.
+    pub fn song_art(&self, uri: String) {
+        let j = self.clone();
+        tokio::spawn(async move {
+            let page = tokio::time::timeout(Duration::from_secs(40), j.fetch(&Route::item(&uri))).await;
+            if let Ok(Ok(page)) = page {
+                let art = page.playback().and_then(|(_, _, tracks)| tracks.iter().find(|t| !t.art.sources.is_empty())).map(|t| t.art.clone());
+                if let Some(art) = art {
+                    j.send(Event::SongArt(uri, art))
+                }
+            }
         });
     }
     /// Asks for the plan and the market.
@@ -209,6 +226,7 @@ impl Jobs {
                 let data = data.or_else(|| lab::fixture::image(&url));
                 (data, gone, false)
             };
+            let (tx, name) = (j.tx.clone(), url.clone());
             let img = tokio::task::spawn_blocking(move || {
                 let data = data?;
                 let img = image::load_from_memory(&data).ok()?;
@@ -229,6 +247,7 @@ impl Jobs {
                     img.resize(most, most, image::imageops::FilterType::Lanczos3)
                 } else if full && side < 600 {
                     // The GPU would show the pixels of a small file.
+                    let _ = tx.send(Event::SmallArt(name));
                     img.resize(side * 3, side * 3, image::imageops::FilterType::Lanczos3)
                 } else {
                     img

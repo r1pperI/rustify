@@ -397,7 +397,18 @@ impl Desk {
         let art = rect(a.right() - art_w, a.top(), art_w, h);
         // The largest picture on the page is worth the largest file.
         let quality = if self.extra.artwork == ArtworkQuality::Low { ArtworkQuality::Low } else { ArtworkQuality::Highest };
-        let picture = self.art.photo(ui.ctx, &self.jobs, &c.art, art_w, quality);
+        let mut picture = self.art.picture(ui.ctx, &self.jobs, &c.art, art_w, quality);
+        if quality == ArtworkQuality::Highest && self.art.is_small(&c.art) {
+            match self.v.banner_art.get(&c.uri) {
+                // The cover of a song in the mix comes in a large file.
+                Some(Some(song)) => picture = self.art.picture(ui.ctx, &self.jobs, song, art_w, quality).or(picture),
+                Some(None) => {}
+                None => {
+                    self.v.banner_art.insert(c.uri.clone(), None);
+                    self.jobs.song_art(c.uri.clone())
+                }
+            }
+        }
         let alpha = picture.map_or(0., |(_, born, _)| if ui.ctx.theme.reduce_motion { 1. } else { ((ui.ctx.time - born) * 5.5).clamp(0., 1.) as f32 });
         if picture.is_some() && alpha < 1. {
             ui.ctx.request_repaint()

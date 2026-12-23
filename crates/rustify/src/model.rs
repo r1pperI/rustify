@@ -634,6 +634,8 @@ pub struct View {
     pub shelf_row: usize,
     /// Which of its mixes the banner on Home shows.
     pub banner: usize,
+    /// The covers of songs for mixes whose own picture is too small there, once they have arrived.
+    pub banner_art: HashMap<String, Option<ImageSet>>,
     /// The filtered library, the whole one and the open folder, in order. Kept until something
     /// they depend on changes.
     pub found: [Option<library::Found>; 3],

@@ -45,6 +45,11 @@ impl ImageSet {
             return ["/default", "/large"].iter().find_map(|s| url.strip_suffix(s)).map(|u| format!("{u}/xlarge"));
         }
         let (host, id) = url.strip_prefix("https://")?.split_once("/image/")?;
+        // Covers that are made per listener name their size first: 320 is listed, 1280 the largest.
+        if host == "pickasso.spotifycdn.com" {
+            let made = id.strip_prefix("ab67c0de0000")?.split_once('/')?.1;
+            return Some(format!("https://{host}/image/ab67c0de0000bada/{made}"));
+        }
         let known = ["i.scdn.co", "image-cdn-ak.spotifycdn.com", "image-cdn-fa.spotifycdn.com"].contains(&host);
         if !known || id.len() != 40 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
             return None;
@@ -58,21 +63,6 @@ impl ImageSet {
             _ => return None,
         };
         Some(format!("https://{host}/image/{}{size}{}", &id[..12], &id[16..]))
-    }
-
-    /// The photo on the cover of a mix in a larger file. These covers come in 320 pixels alone. The
-    /// larger file has another label on it, so it only stands in where the label is cut off.
-    pub fn photo_url(&self) -> Option<String> {
-        let url = self.pick(u32::MAX)?;
-        let path = url.strip_prefix("https://pickasso.spotifycdn.com/image/")?.split_once("/img/")?.1;
-        let named = |id: &str, len| id.len() == len && id.bytes().all(|b| b.is_ascii_alphanumeric());
-        match *path.split('/').collect::<Vec<_>>() {
-            ["artistmix", id, lang] if named(id, 22) && !lang.is_empty() => {
-                Some(format!("https://seed-mix-image.spotifycdn.com/v6/img/artist/{id}/{lang}/xlarge"))
-            }
-            ["daily", _, photo, _] if named(photo, 40) && photo.starts_with("ab676161") => Some(format!("https://i.scdn.co/image/{photo}")),
-            _ => None,
-        }
     }
 }
 
@@ -3431,19 +3421,6 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn a_mix_cover_leads_to_its_photo() {
-        let photo = |path: &str| {
-            let url = format!("https://pickasso.spotifycdn.com/image/ab67c0de0000deef/dt/v1/img/{path}");
-            ImageSet { sources: vec![ImageSource { url, width: None, height: None }] }.photo_url()
-        };
-        assert_eq!(photo("artistmix/4tZwfgrHOc3mvqYlEYSvVi/uk").unwrap(), "https://seed-mix-image.spotifycdn.com/v6/img/artist/4tZwfgrHOc3mvqYlEYSvVi/uk/xlarge");
-        assert_eq!(photo("daily/1/ab6761610000e5eb2c5b24ecfa39523a75c993c4/uk").unwrap(), "https://i.scdn.co/image/ab6761610000e5eb2c5b24ecfa39523a75c993c4");
-        for other in ["radio/artist/4tZwfgrHOc3mvqYlEYSvVi/uk", "artistmix/../uk", "artistmix/4tZwfgrHOc3mvqYlEYSvVi", "daily/1/x/uk"] {
-            assert_eq!(photo(other), None, "{other}");
-        }
-    }
-
-    #[test]
     fn best_url_only_rewrites_known_addresses() {
         let best = |url: &str| ImageSet { sources: vec![ImageSource { url: url.into(), width: None, height: None }] }.best_url();
         let hash = "2c5b24ecfa39523a75c993c4";
@@ -3459,7 +3436,12 @@ mod tests {
             assert_eq!(best(&format!("https://{mix}/default")), Some(format!("https://{mix}/xlarge")));
             assert_eq!(best(&format!("https://{mix}/xlarge")), None);
         }
+        for made in ["topic/metal/246dkjvS1zLTtiykXe5h60/en", "artistmix/4tZwfgrHOc3mvqYlEYSvVi/uk", "daily/1/ab6761610000e5eb2c5b24ecfa39523a75c993c4/uk"] {
+            let url = |size: &str| format!("https://pickasso.spotifycdn.com/image/ab67c0de0000{size}/dt/v1/img/{made}");
+            assert_eq!(best(&url("deef")), Some(url("bada")));
+        }
         for url in [
+            "https://pickasso.spotifycdn.com/image/other/dt".into(),
             format!("https://example.com/image/ab67616d0000b273{hash}"),
             format!("http://i.scdn.co/image/ab67616d0000b273{hash}"),
             format!("https://i.scdn.co/image/ab6765630000ba8a{hash}"),

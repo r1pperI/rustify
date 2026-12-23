@@ -1096,6 +1096,8 @@ pub struct Art {
     known: HashSet<u64>,
     /// Pictures that were shown larger than [`COVER_PX`], and are loaded in full since.
     full: HashSet<String>,
+    /// Pictures that were shown large although their file is small.
+    small: HashSet<String>,
     /// When, and whether the server said that there is no such picture.
     failed: HashMap<String, (f64, bool)>,
     wall: Option<ImageId>,
@@ -1195,18 +1197,16 @@ impl Art {
         Some((e.id, e.born, e.aspect))
     }
 
-    /// As [`Self::picture`], for a place that shows the photo of a cover without its label.
-    pub fn photo(&mut self, ctx: &Context, jobs: &Jobs, art: &ImageSet, side: f32, quality: ArtworkQuality) -> Option<(ImageId, f64, f32)> {
-        let Some(url) = art.photo_url().filter(|u| quality != ArtworkQuality::Low && !self.failed.contains_key(u)) else {
-            return self.picture(ctx, jobs, art, side, quality);
-        };
-        let large = ImageSet { sources: vec![ImageSource { url, width: None, height: None }] };
-        // The cover itself covers the wait, in the size in which it is listed.
-        let cover = self.picture(ctx, jobs, art, 200., quality);
-        let Some((id, born, aspect)) = self.picture(ctx, jobs, &large, side, quality) else {
-            return cover;
-        };
-        Some((id, cover.map_or(born, |c| c.1.min(born)), aspect))
+    pub fn found_small(&mut self, url: String) {
+        self.small.insert(url);
+    }
+    /// Whether not even the largest file of a picture is enough to show it large.
+    pub fn is_small(&self, art: &ImageSet) -> bool {
+        let best = art.best_url();
+        if best.as_ref().is_some_and(|u| !self.failed.contains_key(u)) {
+            return best.is_some_and(|u| self.small.contains(&u));
+        }
+        art.pick(u32::MAX).is_none_or(|u| self.small.contains(&u))
     }
 
     pub fn idle(&self) -> bool {
@@ -1711,6 +1711,20 @@ mod tests {
         assert_eq!(art.images["net"].born, f64::NEG_INFINITY);
         art.clear(&mut ctx);
         assert!(art.known.is_empty());
+    }
+
+    #[test]
+    fn a_picture_is_small_when_its_largest_file_is() {
+        let (mut ctx, mut art, set) = (Context::new(), Art::default(), album());
+        let (best, listed) = (set.best_url().unwrap(), set.pick(640).unwrap());
+        art.found_small(listed);
+        assert!(!art.is_small(&set), "the best file may still be large");
+        art.insert(&mut ctx, best.clone(), Err(true));
+        assert!(art.is_small(&set), "only the small one is left");
+        let mut art = Art::default();
+        art.found_small(best);
+        assert!(art.is_small(&set));
+        assert!(art.is_small(&ImageSet::default()));
     }
 
     #[test]

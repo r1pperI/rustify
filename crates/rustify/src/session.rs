@@ -1843,6 +1843,11 @@ impl Desk {
                         ctx.toast(Some(Icon::Warning), tr("Couldn’t read the cover cache"))
                     }
                 }
+                Event::SmallArt(url) => self.art.found_small(url),
+                Event::SongArt(uri, art) => {
+                    self.v.banner_art.insert(uri, Some(art));
+                    ctx.request_repaint()
+                }
                 Event::ArtistYear(uri, year) => {
                     self.v.artist_years.insert(uri, year);
                 }
