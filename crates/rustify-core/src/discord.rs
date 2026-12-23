@@ -125,9 +125,9 @@ impl DiscordPresence {
 
 /// Public application registered for Rustify's desktop Rich Presence.
 pub const DEFAULT_CLIENT_ID: &str = "1583970475883626640";
-const GITHUB_URL: &str = "https://github.com/Davidonchik/rustify";
+const GITHUB_URL: &str = "https://github.com/r1pperI/rustify";
 const RUSTIFY_LOGO: &str =
-    "https://raw.githubusercontent.com/Davidonchik/rustify/v0.1.2/assets/rustify_logo.png";
+    "https://raw.githubusercontent.com/r1pperI/rustify/main/assets/rustify_logo.png";
 
 pub fn configured_client_id() -> Option<String> {
     if let Ok(id) = std::env::var("RUSTIFY_DISCORD_CLIENT_ID") {
@@ -866,7 +866,7 @@ mod tests {
         assert!(json["assets"].get("large_text").is_none());
         assert_eq!(
             json["buttons"],
-            json!([{"label": "GitHub", "url": "https://github.com/Davidonchik/rustify"}])
+            json!([{"label": "GitHub", "url": "https://github.com/r1pperI/rustify"}])
         );
         assert_eq!(
             json["details_url"],
