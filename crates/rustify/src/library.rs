@@ -1281,7 +1281,7 @@ impl Desk {
             let a = row(ui, 26.);
             for (n, (key, what)) in pair.iter().enumerate() {
                 let x = n as f32 * half;
-                text(ui, sub(a, x, 0., 98., 26.), key, 14., Weight::Medium, WHITE);
+                text(ui, sub(a, x, 0., 98., 26.), &i18n::keys(key), 14., Weight::Medium, WHITE);
                 text(ui, sub(a, x + 102., 0., half - 110., 26.), tr(what), 14., Weight::Regular, MUTED);
             }
         }

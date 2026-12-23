@@ -639,7 +639,7 @@ impl Desk {
                 self.save()
             }
             if self.can_mini_player()
-                && ui.add(MenuItem::new(tr("Mini player")).icon(Icon::ArrowsIn).shortcut("Ctrl+Shift+M")).clicked()
+                && ui.add(MenuItem::new(tr("Mini player")).icon(Icon::ArrowsIn).shortcut(&i18n::keys("Ctrl+Shift+M"))).clicked()
             {
                 self.v.mini_requested = true;
                 close = true

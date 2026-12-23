@@ -505,10 +505,9 @@ mod imp {
 #[cfg(target_os = "macos")]
 mod imp {
     use super::Command;
-    use crate::i18n::tr;
     use objc2::rc::Retained;
     use objc2::runtime::{AnyObject, Sel};
-    use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadOnly};
+    use objc2::{define_class, msg_send, sel, MainThreadOnly};
     use objc2_app_kit::{
         NSMenu, NSMenuItem, NSStatusBar, NSStatusItem, NSVariableStatusItemLength,
     };
