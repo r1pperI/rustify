@@ -6,7 +6,7 @@ use crate::accessibility::{Action, Role};
 use crate::animation::Tuning;
 use crate::color::Color;
 use crate::context::{Cursor, Response, Sense};
-use crate::geometry::{Rect, smoothstep, vec2};
+use crate::geometry::{Rect, vec2};
 use crate::input::Key;
 use crate::material::Corner;
 use crate::text::{TextStyle, Weight};
@@ -126,14 +126,16 @@ impl Widget for Slider<'_> {
         if self.tracking && !r.held && !r.released && (d.pos.value - target).abs() < 3.0 {
             d.pos.set(target);
         }
-        // Tight under the finger, loose while catching up after a press elsewhere.
-        let gap = (d.pos.value - target).abs() / lifted.x;
-        let follow = if r.held && self.step.is_none() {
-            Tuning::new(0.085 + 0.16 * smoothstep(0.4, 1.6, gap), 0.92)
-        } else {
-            Tuning::new(0.30, 0.82)
-        };
+        // The thumb stays under the pointer however fast that goes. The spring only shapes the drop.
+        let exact = self.step.is_none() && (r.held || drag.drop_x.is_some());
+        let follow = if exact { Tuning::new(0.085, 0.92) } else { Tuning::new(0.30, 0.82) };
         let f = d.step(ui.ctx, target, follow, r.held, rest, lifted);
+        if exact {
+            d.pos.value = target;
+        }
+        if r.released {
+            d.pos.velocity = 0.0;
+        }
         store_thumb(ui.ctx, r.id, d);
         let px = ox + d.pos.value;
 
@@ -343,5 +345,53 @@ impl Ui<'_> {
     /// Adds a slider for `value` within `range`.
     pub fn slider(&mut self, value: &mut f32, range: RangeInclusive<f32>) -> Response {
         self.add(Slider::new(value, range))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::context::Context;
+    use crate::geometry::rect;
+    use crate::input::Event::{self, *};
+    use crate::widgets::panel::region;
+
+    /// Drags a slider 400 points wide as fast as a hand can, in every kind of look.
+    #[test]
+    fn the_thumb_never_lags_behind_the_pointer() {
+        for (flat, soft) in [(None, false), (Some(Color::hex(0x282828)), false), (Some(Color::hex(0x1b1b20)), true)] {
+            let mut ctx = Context::new();
+            (ctx.theme.flat, ctx.theme.soft) = (flat, soft);
+            let (mut value, mut n) = (0.5, 0);
+            let mut frame = |events: &[Event]| {
+                n += 1;
+                ctx.begin_frame(vec2(500.0, 100.0), 1.0, n as f64 / 60.0, events);
+                let at = region(&mut ctx, "bar", rect(50.0, 20.0, 400.0, 40.0), |ui| {
+                    let r = ui.add(Slider::new(&mut value, 0.0..=1.0).width(400.0).tracking());
+                    r.rect.min.x + load_thumb(ui.ctx, r.id).pos.value
+                });
+                ctx.end_frame();
+                at
+            };
+            for _ in 0..30 {
+                frame(&[]);
+            }
+            let start = frame(&[PointerMoved(vec2(250.0, 36.0))]);
+            assert!((start - 250.0).abs() < 0.1);
+            frame(&[PointerDown]);
+            for x in [400.0, 90.0, 380.0, 120.0, 121.0, 300.0] {
+                let at = frame(&[PointerMoved(vec2(x, 36.0))]);
+                assert!((at - x).abs() < 0.1, "the thumb is at {at}, the pointer at {x}");
+            }
+            frame(&[PointerUp]);
+            for _ in 0..20 {
+                let at = frame(&[]);
+                assert!((at - 300.0).abs() < 0.6, "it stays where it was let go, not at {at}");
+            }
+            // A press elsewhere takes it there at once.
+            frame(&[PointerMoved(vec2(150.0, 36.0))]);
+            let at = frame(&[PointerDown]);
+            assert!((at - 150.0).abs() < 0.1);
+        }
     }
 }

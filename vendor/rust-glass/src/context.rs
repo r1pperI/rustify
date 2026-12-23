@@ -93,8 +93,8 @@ pub enum Cursor {
     Grab,
     /// A horizontal resize arrow.
     ResizeHorizontal,
-    /// The content follows the pointer.
-    Move,
+    /// A disc with arrows for the ways the content follows the pointer: sideways, up and down.
+    Glide([bool; 2]),
     /// The widget is disabled.
     NotAllowed,
 }
@@ -552,7 +552,6 @@ impl Context {
             _ => None,
         };
         crate::widgets::toast::show_toasts(self);
-        self.show_glide();
         if self.input.released || !self.input.down {
             self.active = None;
             if self.drag.take().is_some() {

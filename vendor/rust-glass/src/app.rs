@@ -13,7 +13,7 @@ use winit::event::{ElementState, Ime, MouseButton, MouseScrollDelta, WindowEvent
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::keyboard::{Key as WKey, KeyCode, NamedKey, PhysicalKey};
 use winit::window::Theme as WinitTheme;
-use winit::window::{CursorIcon, Window, WindowId};
+use winit::window::{CursorIcon, CustomCursor, Window, WindowId};
 
 use crate::clipboard::Clipboard;
 use crate::color::Color;
@@ -586,7 +586,7 @@ impl<A: App> Host<A> {
         }
     }
 
-    fn frame(&mut self) {
+    fn frame(&mut self, el: &ActiveEventLoop) {
         let Some(live) = &mut self.live else { return };
         let PhysicalSize { width, height } = live.window.inner_size();
         if width == 0 || height == 0 {
@@ -725,15 +725,28 @@ impl<A: App> Host<A> {
 
         if live.cursor != self.ctx.cursor {
             live.cursor = self.ctx.cursor;
-            live.window.set_cursor(match live.cursor {
+            let icon = match live.cursor {
                 Cursor::Default => CursorIcon::Default,
                 Cursor::Pointer => CursorIcon::Pointer,
                 Cursor::Text => CursorIcon::Text,
                 Cursor::Grab => CursorIcon::Default,
                 Cursor::ResizeHorizontal => CursorIcon::EwResize,
-                Cursor::Move => CursorIcon::AllScroll,
+                Cursor::Glide(_) => CursorIcon::AllScroll,
                 Cursor::NotAllowed => CursorIcon::NotAllowed,
-            });
+            };
+            // The system moves this picture itself, so it does not lag behind the hand.
+            let drawn = if let Cursor::Glide(axes) = live.cursor {
+                // A Mac measures it in points.
+                let k = if cfg!(target_os = "macos") { ppp / scale as f32 } else { ppp };
+                let (rgba, side) = crate::glide::picture(axes, k);
+                CustomCursor::from_rgba(rgba, side, side, side / 2, side / 2).ok()
+            } else {
+                None
+            };
+            match drawn {
+                Some(c) => live.window.set_cursor(el.create_custom_cursor(c)),
+                None => live.window.set_cursor(icon),
+            }
         }
         self.was_animating = self.ctx.wants_repaint();
         self.redraw |= self.was_animating;
@@ -914,7 +927,7 @@ impl<A: App> ApplicationHandler<HostEvent> for Host<A> {
                 self.app.host_window(l.window.clone());
                 self.live = Some(l);
                 self.app.setup(&mut self.ctx);
-                self.frame();
+                self.frame(el);
                 if let Some(l) = &self.live
                     && self.options.visible
                 {
@@ -961,7 +974,7 @@ impl<A: App> ApplicationHandler<HostEvent> for Host<A> {
             }
             WindowEvent::RedrawRequested => {
                 self.redraw = false;
-                self.frame();
+                self.frame(el);
                 dirty = false;
             }
             WindowEvent::CursorMoved { position, .. } => {

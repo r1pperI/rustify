@@ -2,11 +2,9 @@
 //! is from there, the faster the content goes. It ends with another press, the wheel or Esc, or with
 //! the release when the button was held.
 
-use crate::color::Color;
-use crate::context::{Context, Cursor, Id, Order};
-use crate::geometry::{Rect, Vec2, vec2};
+use crate::context::{Context, Cursor, Id};
+use crate::geometry::{Vec2, vec2};
 use crate::input::Key;
-use crate::material::Corner;
 
 /// This close to where it started the content rests.
 const REST: f32 = 14.0;
@@ -66,7 +64,7 @@ impl Context {
             // Nothing the content passes under the pointer lights up.
             self.scroll_target = g.areas;
             self.hovered = None;
-            self.cursor = Cursor::Move;
+            self.cursor = Cursor::Glide(g.areas.map(|a| a.is_some()));
             self.glide = Some(g);
         } else if let Some(from) = i.pointer.filter(|_| i.middle_pressed && !i.down) {
             let areas = [can(self.scroll_target[0], 0), can(self.scroll_target[1], 1)];
@@ -76,28 +74,38 @@ impl Context {
             }
         }
     }
-    /// The mark where it started, with an arrow for each way the content can go.
-    pub(crate) fn show_glide(&mut self) {
-        let Some(g) = self.glide else { return };
-        let layer = self.layer(Id::new("glide"), Order::Tooltip);
-        let mut p = self.painter(layer, Rect::EVERYTHING);
-        let c = Color::white(0.92);
-        let disc = Rect::from_center_size(g.from, vec2(30.0, 30.0));
-        p.shadow(disc, Corner::Capsule, 8.0, Color::black(0.4));
-        p.fill(disc, Corner::Capsule, Color::hex(0x202024).fade(0.94));
-        p.stroke(disc, Corner::Capsule, 1.0, Color::white(0.3));
-        p.fill(Rect::from_center_size(g.from, vec2(4.0, 4.0)), Corner::Capsule, c);
-        for (axis, area) in g.areas.iter().enumerate() {
-            if area.is_none() {
-                continue;
-            }
-            let turn = |x: f32, y: f32| g.from + if axis == 1 { vec2(x, y) } else { vec2(y, x) };
-            for side in [-1.0, 1.0] {
-                p.line(turn(-3.5, 6.5 * side), turn(0.0, 10.0 * side), 1.6, c);
-                p.line(turn(3.5, 6.5 * side), turn(0.0, 10.0 * side), 1.6, c);
+}
+
+/// The pointer meanwhile: a disc with an arrow for each way the content can go. Returns straight
+/// RGBA and the length of a side, which is odd, so that the middle is a pixel.
+pub(crate) fn picture(axes: [bool; 2], scale: f32) -> (Vec<u8>, u16) {
+    let half = (16.0 * scale).ceil().clamp(8.0, 120.0);
+    let side = half as usize * 2 + 1;
+    // How much of a pixel lies inside an edge that is `d` points away.
+    let inside = |d: f32| (0.5 - d * scale).clamp(0.0, 1.0);
+    let line = |p: Vec2, a: Vec2, b: Vec2| {
+        let (pa, ba) = (p - a, b - a);
+        let t = ((pa.x * ba.x + pa.y * ba.y) / (ba.x * ba.x + ba.y * ba.y)).clamp(0.0, 1.0);
+        (pa - ba * t).length()
+    };
+    let mut out = Vec::with_capacity(side * side * 4);
+    for n in 0..side * side {
+        let p = vec2((n % side) as f32 - half, (n / side) as f32 - half) / scale;
+        let r = p.length();
+        let mut mark = inside(r - 2.0);
+        for (axis, on) in axes.into_iter().enumerate() {
+            if on {
+                // Both arrows and both of their sides are mirrored.
+                let q = if axis == 1 { vec2(p.x.abs(), p.y.abs()) } else { vec2(p.y.abs(), p.x.abs()) };
+                mark = mark.max(inside(line(q, vec2(0.0, 10.0), vec2(3.5, 6.5)) - 0.9));
             }
         }
+        let ring = inside((r - 14.5).abs() - 0.5) * 0.45;
+        let light = mark.max(ring);
+        let channel = |dark: f32| (dark + (255.0 - dark) * light).round() as u8;
+        out.extend([channel(32.0), channel(32.0), channel(36.0), (inside(r - 15.0) * 0.96 * 255.0).round() as u8]);
     }
+    (out, side as u16)
 }
 
 #[cfg(test)]
@@ -169,6 +177,28 @@ mod tests {
         p.run(3, &[PointerDown]);
         p.run(3, &[PointerUp]);
         assert_eq!(p.clicks, 1);
+    }
+
+    #[test]
+    fn the_pointer_is_a_disc_with_the_arrows_of_its_axes() {
+        for scale in [1.0, 1.5, 2.0] {
+            let (px, side) = picture([false, true], scale);
+            let at = |x: f32, y: f32| {
+                let c = |v: f32| (side as f32 * 0.5 + v * scale) as usize;
+                let i = (c(y) * side as usize + c(x)) * 4;
+                (px[i], px[i + 3])
+            };
+            assert_eq!(px.len(), side as usize * side as usize * 4);
+            assert_eq!(px[3], 0, "the corners are empty");
+            assert!(at(0.0, 0.0).0 > 200 && at(0.0, 9.5).0 > 150 && at(0.0, -9.5).0 > 150);
+            assert!(at(9.5, 0.0).0 < 60 && at(9.5, 0.0).1 > 200, "no arrow sideways");
+        }
+        let mut p = Page::new(9000.0);
+        p.run(2, &[MiddleDown, MiddleUp]);
+        assert_eq!(p.ctx.cursor, Cursor::Glide([false, true]));
+        p.run(1, &[Key(crate::input::Key::Escape)]);
+        p.run(1, &[]);
+        assert_ne!(p.ctx.cursor, Cursor::Glide([false, true]));
     }
 
     #[test]
