@@ -1,79 +1,42 @@
-# Rustify for macOS
+# Rustify for Mac
 
-> This page describes the [original project](https://github.com/Davidonchik/rustify). This fork is made and tested for Windows only, and its macOS packaging is not maintained.
+**This version is new and has not been used on many Macs yet.** If something does not work, please open an [issue](https://github.com/r1pperI/rustify/issues) with your macOS version and what you see.
 
-Download the universal DMG or ZIP from [Releases](https://github.com/Davidonchik/rustify/releases/latest).
-Both support Apple Silicon and Intel Macs running macOS 12 or later.
+## What you need
 
-## Building with GitHub Actions
+- A Mac with an Apple processor (M1 or newer) and macOS 13 or later. Spotify has no Soloist for Macs with an Intel processor.
+- Spotify Premium for Spotify's music.
+- A phone or another device with the Spotify app in the same network, once.
 
-The **Release** workflow (`.github/workflows/release.yml`) builds both Mac
-architectures, combines them with `lipo`, and publishes the DMG and ZIP
-alongside the Windows and Linux packages and `SHA256SUMS.txt`.
+## Install
 
-Maintainers: commit the new version in `Cargo.toml` and `Cargo.lock` along
-with `RELEASE_NOTES.md`. To publish a new version, run this from the
-repository root on the release commit:
+1. Open the `.dmg` and drag **Rustify** to **Applications**.
+2. Open Rustify. macOS says that it can't check the app, because the app does not have Apple's paid signature. Press **Done**.
+3. Open **System Settings → Privacy & Security**, scroll down and press **Open Anyway** next to Rustify. macOS asks for this once per version.
+
+Rustify then leads you through the same three steps as [on Windows](README.md#first-start): install Soloist, paste your key, choose Rustify in the Spotify app. If macOS asks whether Rustify may find devices on your local network, allow it. Without that, your phone doesn't see Rustify.
+
+## Updating and removing
+
+Rustify does not update itself. Drag the new version over the old one in **Applications**. macOS then asks again whether Rustify may use its entry in your keychain. Enter the password of your Mac and press **Always Allow**.
+
+To remove Rustify, first press **Sign out** and **Remove** in its settings, then drag the app to the Trash. Its data is in `~/Library/Application Support/rustify`.
+
+## Data
+
+- Rustify encrypts the Spotify session and the Soloist key with a key that it keeps in your login keychain, in the entry `com.rustify.Rustify`.
+- Soloist and its data are in `~/Library/Application Support/rustify/soloist`. Only your account can open the folder with the data.
+- Rustify downloads Soloist from Spotify's server and installs it only if Apple confirms Spotify's signature.
+- Soloist ends together with Rustify.
+
+## Building
+
+You need Rust and the Xcode Command Line Tools:
 
 ```sh
-version=$(awk -F '"' '/^version = "/ {print $2; exit}' Cargo.toml)
-test -n "$version" && git tag "v$version" && git push origin "refs/tags/v$version"
-```
-
-For a local build on a Mac with Rust and Xcode Command Line Tools:
-
-```sh
+cargo test --locked --workspace
 cargo build --locked --release --workspace
-ARCH=$(uname -m) bash scripts/package-macos.sh target/release/Rustify target/release/rustify-cli
+bash scripts/package-macos.sh target/release/Rustify target/release/rustify-cli
 ```
 
-This creates a single-architecture app, DMG, and ZIP in `dist/macos/`.
-
-## Running on a Mac
-
-Open the `.dmg`, drag **Rustify** into `Applications`, and launch it. The app is
-**ad-hoc signed** (no paid Developer ID), so macOS may warn that the developer
-cannot be verified on first launch:
-
-- right-click `Rustify.app` → **Open** → **Open**; or
-- `xattr -dr com.apple.quarantine /Applications/Rustify.app`.
-
-Distribution without Gatekeeper warnings requires a Developer ID and
-notarization (`xcrun notarytool submit ...`).
-
-## Auto-updates
-
-The app checks GitHub Releases (`/repos/Davidonchik/rustify/releases/latest`)
-and shows an iOS-style update sheet with **Update Now** / **Not Now** buttons.
-After downloading and verifying SHA-256, it replaces `.app` from the zip via
-`ditto` using a helper script that waits for the old process to exit, swaps
-`Rustify.app`, and opens the new version.
-
-Because macOS builds are currently ad-hoc signed, updating `Rustify.app` changes
-its code signature. On the first launch after an update, macOS will ask for
-permission to access your `com.rustify.Rustify` Keychain entry. Enter your Mac
-login password and click **Always Allow** so Rustify can unlock your encrypted
-session — future launches of that version will not ask again. This prompt is
-expected and protects your Spotify tokens from being read by other apps.
-
-## macOS integration
-
-- UI: `rust-glass` (wgpu Metal + winit) with native windows and Cmd shortcuts;
-- audio: `cpal` CoreAudio;
-- data: `~/Library/Application Support/rustify` (with `session.json` encrypted using a key stored in the macOS login Keychain);
-- local-files folder picker: `osascript` (NSOpenPanel via AppleScript);
-- opening links: `open` (Report, login, and profile links);
-- Discord Rich Presence: Unix sockets (`$TMPDIR/discord-ipc-*` and
-  `~/Library/Application Support/discord*`);
-- media keys and headphone controls (AirPods, etc.): system Now Playing
-  (`MPNowPlayingInfoCenter`) and `MPRemoteCommandCenter` commands — Play/Pause,
-  Next/Previous, Seek; title, artist, album, and progress appear in Control
-  Center and on the Lock Screen;
-- `.app` icon: `assets/rustify.icns`; `Info.plist` is generated by
-  `scripts/package-macos.sh`.
-
-## Limitations (same as Linux)
-
-- Canvas video (MP4) is not decoded on macOS yet (stub instead of Windows
-  Media Foundation);
-- Widevine / MP4 video tracks are not supported.
+The app, a `.dmg` and a `.zip` are then in `dist/macos`. Every push does the same on GitHub, in `.github/workflows/mac.yml`.
