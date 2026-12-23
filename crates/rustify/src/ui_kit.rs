@@ -1118,10 +1118,13 @@ impl Art {
     /// The file for a cover whose longer side is `side` points.
     fn source(&self, art: &ImageSet, side: f32, ppp: f32, quality: ArtworkQuality, now: f64) -> Option<String> {
         let px = side * ppp;
+        // The covers of mixes are listed in 320 pixels alone.
+        let listed = art.sources.iter().filter_map(|s| s.width.or(s.height)).max().unwrap_or(0);
+        let short = px > 320. && (listed as f32) < px.min(640.);
         match quality {
             // At least 1, so that a source of unknown size does not pass for the smallest.
             ArtworkQuality::Low => art.pick((px / 2.5).ceil().max(1.) as u32),
-            ArtworkQuality::Highest if side > 230. => art
+            ArtworkQuality::Highest | ArtworkQuality::Default if side > 230. && (short || quality == ArtworkQuality::Highest) => art
                 .best_url()
                 .filter(|u| self.failed.get(u).is_none_or(|(t, gone)| !gone && now - t > 60.))
                 .or_else(|| art.pick(u32::MAX)),

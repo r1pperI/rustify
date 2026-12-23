@@ -224,8 +224,12 @@ impl Jobs {
                 }
                 // The big player at a scale of 2. Larger originals only cost memory.
                 let most = if full { 1280 } else { COVER_PX };
-                let img = if img.width().max(img.height()) > most {
+                let side = img.width().max(img.height());
+                let img = if side > most {
                     img.resize(most, most, image::imageops::FilterType::Lanczos3)
+                } else if full && side < 600 {
+                    // The GPU would show the pixels and the blocks of a small file.
+                    img.blur(0.8).resize(side * 3, side * 3, image::imageops::FilterType::CatmullRom)
                 } else {
                     img
                 };

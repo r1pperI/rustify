@@ -40,6 +40,10 @@ impl ImageSet {
     /// addresses whose sizes are known. The file can still be missing.
     pub fn best_url(&self) -> Option<String> {
         let url = self.pick(u32::MAX)?;
+        // The pictures of mixes name their size at the end: 320 is the usual one, 1280 the largest.
+        if ["https://seed-mix-image.spotifycdn.com/", "https://dailymix-images.scdn.co/"].iter().any(|h| url.starts_with(h)) {
+            return ["/default", "/large"].iter().find_map(|s| url.strip_suffix(s)).map(|u| format!("{u}/xlarge"));
+        }
         let (host, id) = url.strip_prefix("https://")?.split_once("/image/")?;
         let known = ["i.scdn.co", "image-cdn-ak.spotifycdn.com", "image-cdn-fa.spotifycdn.com"].contains(&host);
         if !known || id.len() != 40 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -3422,6 +3426,10 @@ mod tests {
             ("image-cdn-fa.spotifycdn.com/image/ab67706f00000002", "image-cdn-fa.spotifycdn.com/image/ab67706f00000004"),
         ] {
             assert_eq!(best(&format!("https://{listed}{hash}")), Some(format!("https://{wanted}{hash}")));
+        }
+        for mix in ["seed-mix-image.spotifycdn.com/v6/img/artist/4tZwfgrHOc3mvqYlEYSvVi/en", "dailymix-images.scdn.co/v2/img/ab6761610000e5eb2c5b24ecfa39523a75c993c4/1/en"] {
+            assert_eq!(best(&format!("https://{mix}/default")), Some(format!("https://{mix}/xlarge")));
+            assert_eq!(best(&format!("https://{mix}/xlarge")), None);
         }
         for url in [
             format!("https://example.com/image/ab67616d0000b273{hash}"),
