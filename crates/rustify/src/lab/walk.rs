@@ -134,6 +134,8 @@ impl Walk {
     }
     fn press(&mut self, p: Vec2) {
         self.at(p);
+        #[cfg(windows)]
+        assert!(!chrome::moves_window(p, self.host.ctx.screen.width()), "a press at {p:?} moves the window");
         self.events(&[E::PointerDown]);
         self.events(&[E::PointerUp]);
     }
@@ -515,9 +517,17 @@ async fn account_menu_and_update_card() {
     w.wait().await;
     assert!(w.desk().route == Route::Recents(0));
     w.save("up-0-not-home");
-    w.click("Home");
+    // The emblem itself, not only the middle of its line.
+    w.press(vec2(37., 39.));
     w.wait().await;
     assert!(w.desk().route == Route::home(), "the emblem leads home");
+    w.go(Route::Files).await;
+    w.desk().extra.compact = true;
+    w.wait().await;
+    w.press(vec2(35., 37.));
+    w.wait().await;
+    assert!(w.desk().route == Route::home(), "also next to a folded library");
+    w.desk().extra.compact = false;
     w.desk().pretend_update(br#"{"tag_name":"v9.0.0","assets":[{"name":"Rustify-9.0.0-windows-x86_64.exe","size":3,"digest":"sha256:00","browser_download_url":"https://github.com/r1pperI/rustify/releases/download/v9.0.0/Rustify-9.0.0-windows-x86_64.exe"}]}"#);
     for (skin, name) in [(Skin::Rustify, "own"), (Skin::Windows, "win"), (Skin::Spotify, "sp"), (Skin::Glass, "glass")] {
         w.app.0.set_skin(&mut w.host.ctx, skin);

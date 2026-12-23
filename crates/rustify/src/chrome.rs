@@ -255,7 +255,14 @@ fn buttons(ctx: &mut Context, name: bool, h: f32, maximized: bool, over_maximize
 #[cfg(all(windows, feature = "lab"))]
 pub fn show_buttons(ctx: &mut Context) {
     let bar = std::mem::replace(&mut *NEXT.lock().unwrap_or_else(|e| e.into_inner()), Bar::PLAIN);
+    *SHOWN.lock().unwrap_or_else(|e| e.into_inner()) = bar;
     buttons(ctx, bar.height == STRIP, bar.buttons, false, false);
+}
+
+/// Whether a press there would move the window and never reach the interface.
+#[cfg(all(test, windows, feature = "lab"))]
+pub fn moves_window(p: Vec2, w: f32) -> bool {
+    title_part(&SHOWN.lock().unwrap_or_else(|e| e.into_inner()), p.x, p.y, w) == Some(HTCAPTION)
 }
 
 #[cfg(not(windows))]

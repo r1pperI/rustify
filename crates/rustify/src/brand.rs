@@ -130,7 +130,8 @@ impl Desk {
         self.library_menu(ctx);
         self.more_menu(ctx, f32::MAX)
     }
-    /// The bar over the page, which begins at `from`. The rest of `a` moves the window.
+    /// The bar over the page, which begins at `from`. Before it is the emblem, which takes its own
+    /// presses. The rest of `a` moves the window.
     fn brand_top(&mut self, ctx: &mut Context, from: f32, a: Rect, shown: f32) {
         // Only Windows has the buttons of the window inside it.
         let end = a.width() - if cfg!(windows) { chrome::BUTTONS + 10. } else { 16. };
@@ -147,7 +148,7 @@ impl Desk {
         let field = (end - tools - 20. - field_x).min(600.);
         // Under the player that fills the window the whole bar moves it.
         let live = shown > 0.5;
-        let holes = [(start, field_x + field), (end - tools, end), (0., 0.)];
+        let holes = [(start, field_x + field), (end - tools, end), (10., from - 10.)];
         chrome::title_bar(if live { a.height() } else { 48. }, if live { holes } else { [(0., 0.); 3] });
         let account = Self::account_id();
         let b = sub(a, end - me, 13., me, 36.);
