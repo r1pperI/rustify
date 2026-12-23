@@ -60,7 +60,7 @@ async fn live_home_news() {
     host.ctx.theme.dark = true;
     let mut desk = Desk::new(AuthSession::from_default().await.ok().expect("session"));
     desk.v.restore = None;
-    desk.news = Some(updater::News::default());
+    desk.news = Some(news::News::default());
     let mut app = Demo(desk, glow(&mut host.ctx));
     let start = Instant::now();
     while !app.0.news.as_ref().unwrap().visible() {

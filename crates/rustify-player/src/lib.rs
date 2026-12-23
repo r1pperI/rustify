@@ -2542,7 +2542,7 @@ mod blends {
     fn play(start: usize) -> (Player, Vec<Track>) {
         static SONGS: std::sync::LazyLock<Vec<Track>> = std::sync::LazyLock::new(|| {
             let dir = std::env::current_exe().unwrap().with_extension("songs");
-            for name in ["HOME", "XDG_DATA_HOME", "LOCALAPPDATA", "SPOTIFY_DBRTS"] {
+            for name in ["HOME", "XDG_DATA_HOME", "LOCALAPPDATA"] {
                 std::env::set_var(name, &dir);
             }
             std::env::set_var("SPOTIFY_ACCESS_TOKEN", "none");

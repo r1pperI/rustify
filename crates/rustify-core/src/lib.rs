@@ -20,7 +20,7 @@ pub mod time_zone;
 pub mod user_data;
 mod proto;
 
-pub use auth::{AccessToken, AuthSession, Dbrts};
+pub use auth::{AccessToken, AuthSession};
 pub use login::{await_device_login, load_stored_session, refresh_stored_session, save_stored_session, start_device_login, StoredSession};
 pub use client::ApiClient;
 pub use error::SpotifyError;

@@ -1308,7 +1308,7 @@ impl Desk {
         group(ui, tr("About Rustify"));
         let about = tf(
             "Rustify {version} is independent of Spotify AB.",
-            &[("version", updater::CURRENT_VERSION)],
+            &[("version", news::CURRENT_VERSION)],
         );
         para(ui, &about);
         let u = row(ui, 42.);
@@ -1317,32 +1317,6 @@ impl Desk {
             self.v.copy_debug_info = true
         }
         para(ui, tr("For bug reports: this build, your system and how playback does. No account, file or song names."));
-        let u = row(ui, 42.);
-        let checking = self.updater.checking();
-        let spinning = checking && !self.extra.reduce;
-        if spinning {
-            sized_spinner(ui, u.min + vec2(10., 21.), 0.9, 8.);
-        }
-        let x = if spinning { 26. } else { 0. };
-        text(
-            ui,
-            sub(u, x, 0., u.width() - 180. - x, 42.),
-            &self.updater.summary(),
-            14.,
-            Weight::Medium,
-            MUTED,
-        );
-        if pill(
-            ui,
-            "check-update",
-            sub(u, u.width() - 176., 2., 176., 38.),
-            tr("Check for updates"),
-            Some(Icon::Download),
-            false,
-        ) && !checking
-        {
-            self.updater.check_now();
-        }
         #[cfg(windows)]
         crate::setup::portable_action(ui, &mut self.setup_child);
         ui.hyperlink(

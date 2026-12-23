@@ -583,7 +583,6 @@ impl Desk {
             if !menu
                 && ui.ctx.input.secondary_clicked
                 && ui.ctx.input.pointer.is_some_and(|p| about.contains(p))
-                && !self.updater.visible()
                 && self.v.artist_modal.is_none()
                 && self.v.credits.is_none()
                 && !self.dj.open

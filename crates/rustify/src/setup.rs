@@ -7,7 +7,7 @@ use std::{
     process::{Child, Command},
     sync::OnceLock,
 };
-use updater::{update_primary, update_secondary, CURRENT_VERSION};
+use news::{update_primary, update_secondary, CURRENT_VERSION};
 
 mod drives;
 mod install;
@@ -440,14 +440,14 @@ fn setup_screens() {
     host.step(&mut app, 0.04, &[E::PointerDown]);
     host.step(&mut app, 0.04, &[E::PointerUp]);
     assert!(!app.desktop);
-    struct Preview(updater::News, ImageId, bool);
+    struct Preview(news::News, ImageId, bool);
     impl App for Preview {
         fn update(&mut self, ctx: &mut Context, _: &FrameInfo) {
             background(ctx, self.1, 0x8364ff);
             self.2 = self.0.show(ctx);
         }
     }
-    let mut preview = Preview(updater::News::default(), app.glow.unwrap(), false);
+    let mut preview = Preview(news::News::default(), app.glow.unwrap(), false);
     host.settle(&mut preview, 1.);
     save(&host, "updated.png");
     assert!(!preview.2);

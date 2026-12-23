@@ -166,8 +166,7 @@ pub async fn refresh_stored_session() -> Result<StoredRefreshInfo, SpotifyError>
     })
 }
 
-/// Removes the stored device-login session (logout). Does not touch the
-/// official desktop `dbrts` credentials.
+/// Removes the stored device-login session (logout).
 pub fn logout() -> Result<(), SpotifyError> {
     let _writer = SESSION_WRITER.lock().unwrap_or_else(|e| e.into_inner());
     let path = session_path();

@@ -142,7 +142,7 @@ async fn main() {
     if args[0] == "logout" {
         match rustify_core::login::logout() {
             Ok(()) => {
-                println!("Device-login session removed (dbrts untouched).");
+                println!("Session removed.");
                 return;
             }
             Err(e) => {

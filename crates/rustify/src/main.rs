@@ -27,6 +27,7 @@ mod changes;
 mod library;
 mod menus;
 mod native;
+mod news;
 mod pages;
 mod playback;
 mod session;
@@ -39,7 +40,6 @@ mod smoke;
 mod spotify;
 mod tray;
 mod ui_kit;
-mod updater;
 mod worker;
 
 use i18n::{format_count, format_duration_long, label, subtitle, tf, tr};
@@ -276,7 +276,7 @@ impl Rustify {
         Auth::Start(tr("Your code expired. Request a new one."))
     }
     fn login_screen(&mut self, ctx: &mut Context) {
-        use updater::{update_primary, update_secondary};
+        use news::{update_primary, update_secondary};
         let t = if ctx.theme.reduce_motion {
             1.
         } else {
@@ -602,7 +602,6 @@ impl App for Rustify {
     fn close_requested(&mut self, ctx: &mut Context) -> bool {
         if self.mini.active()
             && !tray::exiting()
-            && self.desk.as_ref().is_none_or(|d| !d.updater.installed && !d.updater.restarting())
         {
             if let Some(w) = self.window.as_deref() { self.mini.exit(w); }
             if let Some(d) = self.desk.as_mut() {
@@ -615,8 +614,6 @@ impl App for Rustify {
         }
         let minimize = self.desk.as_ref().is_none_or(|d| {
             d.extra.close_behavior == CloseBehavior::MinimizeToTray
-                && !d.updater.installed
-                && !d.updater.restarting()
         });
         if tray::enabled() && !tray::exiting() && minimize {
             ctx.hide_window();
@@ -769,8 +766,7 @@ struct Desk {
     art: Art,
     movie: playback::Movie,
     mixer: mixer::Mixer,
-    updater: updater::Updater,
-    news: Option<updater::News>,
+    news: Option<news::News>,
     v: View,
     look: Look,
     #[cfg(feature = "lab")]

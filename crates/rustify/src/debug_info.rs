@@ -2,7 +2,7 @@
 //!
 //! The text ends up in public issues, so every field is listed here by hand: no account, paths,
 //! host, device or song names, and no raw error texts.
-use crate::{model::*, updater::CURRENT_VERSION, Desk};
+use crate::{model::*, news::CURRENT_VERSION, Desk};
 use rust_glass::{prelude::*, winit::{raw_window_handle::{HasWindowHandle, RawWindowHandle}, window::Window}};
 use rustify_player::PlayerState;
 

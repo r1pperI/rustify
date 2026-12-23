@@ -1672,7 +1672,7 @@ fn sign_out_dialog(
             if ui.enabled && ui.ctx.time > opened && !ui.ctx.shows_focus(ui.make_id("sign-out")) {
                 ui.ctx.set_focus(Some(ui.make_id("update-secondary")));
             }
-            let cancelled = updater::update_secondary(ui, cancel, tr("Cancel"));
+            let cancelled = news::update_secondary(ui, cancel, tr("Cancel"));
             let (r, hover) = hit(ui, "sign-out", confirm, tr("Sign out"));
             let body = confirm.shrink(press(ui, &r) * 1.5);
             let red = Color::hex(0xff485c);

@@ -27,11 +27,7 @@ fn shelf_at(w: f32, room: f32) -> Option<f32> {
 impl Desk {
     /// Closes the topmost thing, one per press.
     fn escape(&mut self, ctx: &mut Context) {
-        if self.updater.visible() {
-            let now = ctx.time;
-            self.updater.dismiss(now);
-            ctx.set_focus(None)
-        } else if self.v.credits.is_some() {
+        if self.v.credits.is_some() {
             if let Some(m) = self.v.credits.as_mut() {
                 if m.closing.is_none() {
                     m.closing = Some(ctx.time);
@@ -101,8 +97,7 @@ impl Desk {
             self.escape(ctx);
             return;
         }
-        if self.updater.visible()
-            || self.dj.editing
+        if self.dj.editing
             || self.v.artist_modal.is_some()
             || self.v.credits.is_some()
             || self.editing_mix()
@@ -237,7 +232,6 @@ impl Desk {
                     && !self.v.editing
                     && !self.dj.open
                     && self.v.menu.is_none()
-                    && !self.updater.visible()
                     && !ctx.any_active())
         });
         if show_news {
@@ -485,13 +479,9 @@ impl Desk {
         self.credits_modal(ctx);
         self.artist_modal(ctx);
         self.mix_editor(ctx);
-        if show_news {
-            if self.news.as_mut().is_some_and(|news| news.show(ctx)) {
-                self.news = None;
-                ctx.request_repaint();
-            }
-        } else {
-            self.updater.show(ctx, self.extra.reduce);
+        if show_news && self.news.as_mut().is_some_and(|news| news.show(ctx)) {
+            self.news = None;
+            ctx.request_repaint();
         }
         self.dj_dismiss(ctx);
     }

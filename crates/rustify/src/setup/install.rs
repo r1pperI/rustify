@@ -1,5 +1,5 @@
 use crate::i18n::{tf, tr};
-use crate::updater::{version_newer, CURRENT_VERSION};
+use crate::news::{version_newer, CURRENT_VERSION};
 use std::{
     fs::{self, File},
     io::{self, Read, Seek, SeekFrom},
