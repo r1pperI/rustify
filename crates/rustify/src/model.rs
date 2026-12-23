@@ -284,12 +284,12 @@ impl ArtworkQuality {
 /// The versions of the interface.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Skin {
-    #[default]
     Glass,
     Spotify,
     /// The shapes and colors of Windows 11.
     Windows,
-    /// Its own: black and orange, the same on every system.
+    /// Its own: black and orange, the same on every system. New listeners see it from the start.
+    #[default]
     Rustify,
 }
 impl Skin {
