@@ -1,6 +1,7 @@
 //! What Rustify keeps for Spotify Soloist: the listener's API key and the folders Soloist uses.
 //!
-//! The key is encrypted with Windows DPAPI for the current user. It is handed to Soloist over
+//! The key is encrypted for the current user: with DPAPI on Windows, and on a Mac with a key that
+//! the login keychain keeps. It is handed to Soloist over
 //! standard input only, and must never reach a command line, a log or an error message.
 
 use crate::error::SpotifyError;
@@ -73,34 +74,57 @@ pub fn remove_key() -> io::Result<()> {
 }
 
 #[cfg(windows)]
+fn protect(key: &ApiKey) -> io::Result<impl AsRef<[u8]>> {
+    crate::login::dpapi::protect(key.0.as_bytes()).map(|b| b.to_vec())
+}
+
+#[cfg(windows)]
+fn unprotect(bytes: Vec<u8>) -> io::Result<zeroize::Zeroizing<Vec<u8>>> {
+    crate::login::dpapi::unprotect(&bytes)
+}
+
+#[cfg(target_os = "macos")]
+const PURPOSE: &[u8] = b"rustify-soloist-key-v1";
+
+#[cfg(target_os = "macos")]
+fn protect(key: &ApiKey) -> io::Result<impl AsRef<[u8]>> {
+    crate::login::keychain::protect(zeroize::Zeroizing::new(key.0.clone().into_bytes()), PURPOSE)
+}
+
+#[cfg(target_os = "macos")]
+fn unprotect(bytes: Vec<u8>) -> io::Result<zeroize::Zeroizing<Vec<u8>>> {
+    crate::login::keychain::unprotect(bytes, PURPOSE)
+}
+
+#[cfg(any(windows, target_os = "macos"))]
 fn save_key_to(path: &Path, key: &ApiKey) -> Result<(), SpotifyError> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
     let tmp = path.with_extension("key.tmp");
-    fs::write(&tmp, &*crate::login::dpapi::protect(key.0.as_bytes())?)?;
+    fs::write(&tmp, protect(key)?)?;
     fs::rename(&tmp, path)?;
     Ok(())
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 fn load_key_from(path: &Path) -> Result<ApiKey, SpotifyError> {
-    let plain = crate::login::dpapi::unprotect(&fs::read(path)?)?;
+    let plain = unprotect(fs::read(path)?)?;
     let key = std::str::from_utf8(&plain).ok().and_then(ApiKey::new);
     Ok(key.ok_or(io::Error::from(io::ErrorKind::InvalidData))?)
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn save_key_to(_: &Path, _: &ApiKey) -> Result<(), SpotifyError> {
     Err(io::Error::from(io::ErrorKind::Unsupported).into())
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn load_key_from(_: &Path) -> Result<ApiKey, SpotifyError> {
     Err(io::Error::from(io::ErrorKind::Unsupported).into())
 }
 
-/// Whether this is the file `soloist.exe`. Any other program must not be started, and above all
+/// Whether this is the file [`PROGRAM`]. Any other program must not be started, and above all
 /// not be given the key.
 pub fn is_program(path: &Path) -> bool {
     path.file_name().is_some_and(|n| n.eq_ignore_ascii_case(PROGRAM)) && path.is_file()
@@ -122,7 +146,7 @@ pub fn find_program(chosen: &str) -> Option<PathBuf> {
     [dir.join(PROGRAM), dir.join("soloist").join(PROGRAM), own_program()].into_iter().find(|p| p.is_file())
 }
 
-/// The folder for Soloist's own data. It is next to `soloist.exe`, so that its cache stays on the
+/// The folder for Soloist's own data. It is next to the program, so that its cache stays on the
 /// drive the listener chose, or with Rustify's data when nothing can be written there.
 pub fn data_dir(program: &Path) -> io::Result<PathBuf> {
     let near = program.parent().map(|dir| dir.join("rustify-data"));
@@ -136,9 +160,13 @@ pub fn data_dir(program: &Path) -> io::Result<PathBuf> {
     Err(last)
 }
 
+/// Creates the folder if needed and leaves access to the current user only: Soloist keeps its copy
+/// of the key and the pairing in there.
 #[cfg(not(windows))]
 fn private_dir(dir: &Path) -> io::Result<()> {
-    fs::create_dir_all(dir)
+    use std::os::unix::fs::PermissionsExt;
+    fs::create_dir_all(dir)?;
+    fs::set_permissions(dir, fs::Permissions::from_mode(0o700))
 }
 
 /// Creates the folder if needed and leaves access to the current user and the system only:
@@ -224,7 +252,7 @@ mod tests {
         }
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     #[test]
     fn the_key_is_encrypted_on_disk() {
         let dir = tempfile::tempdir().unwrap();
@@ -237,6 +265,20 @@ mod tests {
         assert_eq!(fs::read_dir(path.parent().unwrap()).unwrap().count(), 1);
         fs::write(&path, b"damaged").unwrap();
         assert!(load_key_from(&path).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn soloist_data_is_private_and_next_to_the_program() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("rustify-data");
+        for _ in 0..2 {
+            assert_eq!(data_dir(&dir.path().join(PROGRAM)).unwrap(), data);
+            assert_eq!(fs::metadata(&data).unwrap().permissions().mode() & 0o777, 0o700);
+            // As an earlier version left it.
+            fs::set_permissions(&data, fs::Permissions::from_mode(0o755)).unwrap();
+        }
     }
 
     #[cfg(windows)]
