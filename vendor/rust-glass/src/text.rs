@@ -68,6 +68,8 @@ pub struct TextStyle {
     pub weight: Weight,
     /// Use the monospace font.
     pub mono: bool,
+    /// Use the heavy slanted letters for names and big titles.
+    pub display: bool,
     /// Wrap lines at this width in points. `None` keeps one line.
     pub wrap: Option<f32>,
     /// Alignment of wrapped lines.
@@ -77,7 +79,7 @@ pub struct TextStyle {
 impl TextStyle {
     /// Creates a regular, unwrapped style of `size` points.
     pub fn new(size: f32) -> Self {
-        Self { size, weight: Weight::Regular, mono: false, wrap: None, align: TextAlign::Left }
+        Self { size, weight: Weight::Regular, mono: false, display: false, wrap: None, align: TextAlign::Left }
     }
     /// Sets the weight.
     pub fn weight(mut self, weight: Weight) -> Self {
@@ -88,6 +90,11 @@ impl TextStyle {
     pub fn mono(mut self) -> Self {
         self.mono = true;
         self
+    }
+    /// Uses the heaviest letters there are, slanted.
+    pub fn display(mut self) -> Self {
+        self.display = true;
+        self.weight(Weight::Black)
     }
     /// Wraps lines at `width` points.
     pub fn wrap(mut self, width: f32) -> Self {
@@ -240,6 +247,8 @@ pub struct TextEngine {
     pub sans: String,
     /// Family name of the monospace font.
     pub mono: String,
+    /// Family name of the heavy font for big titles.
+    pub display: String,
     frame: u64,
     full: bool,
     ppp: f32,
@@ -289,6 +298,7 @@ impl TextEngine {
             &["SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Menlo", "DejaVu Sans Mono"],
         )
         .unwrap_or_else(|| "monospace".into());
+        let display = pick(&db, &["Segoe UI Black", "Arial Black", "Inter"]).unwrap_or_else(|| sans.clone());
         let mut fonts = FontSystem::new_with_locale_and_db("en-US".into(), db);
         let buffer = Buffer::new(&mut fonts, Metrics::new(16.0, 20.0));
         Self {
@@ -302,6 +312,7 @@ impl TextEngine {
             uploads: Vec::new(),
             sans,
             mono,
+            display,
             frame: 0,
             full: false,
             ppp: 1.0,
@@ -366,6 +377,7 @@ impl TextEngine {
         st.size.to_bits().hash(&mut h);
         st.weight.hash(&mut h);
         st.mono.hash(&mut h);
+        st.display.hash(&mut h);
         st.wrap.map(f32::to_bits).hash(&mut h);
         st.align.hash(&mut h);
         let key = h.finish();
@@ -382,8 +394,10 @@ impl TextEngine {
         let ppp = self.ppp;
         let px = st.size * ppp;
         let line_h = (px * 1.28).round();
-        let family = if st.mono { self.mono.clone() } else { self.sans.clone() };
+        let family = if st.display { &self.display } else if st.mono { &self.mono } else { &self.sans }.clone();
         let attrs = Attrs::new().family(Family::Name(&family)).weight(CtWeight(st.weight.value()));
+        // Fonts without slanted letters get theirs slanted.
+        let attrs = if st.display { attrs.style(cosmic_text::Style::Italic) } else { attrs };
         let align = match st.align {
             TextAlign::Left => None,
             TextAlign::Center => Some(CtAlign::Center),

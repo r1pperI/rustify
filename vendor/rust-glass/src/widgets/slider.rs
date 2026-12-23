@@ -139,10 +139,11 @@ impl Widget for Slider<'_> {
 
         let cy = r.rect.center().y;
         // A flat slider shows its thumb and the accent only while it is in use.
-        let used = r.hovered || r.held || r.focused;
+        let used = r.hovered || r.held || r.focused || ui.ctx.theme.soft;
         let accent = self.tint.filter(|_| !flat || !used && !fluent).unwrap_or(ui.ctx.theme.accent);
         let track_c = self.track.unwrap_or(ui.surface.strong_fill_color());
-        let knob = self.knob.unwrap_or(ui.surface.thumb_color());
+        let usual = if ui.ctx.theme.soft { ui.ctx.theme.accent } else { ui.surface.thumb_color() };
+        let knob = self.knob.unwrap_or(usual);
         let track = Rect::from_center_size(r.rect.center(), vec2(w, track_h));
         let thumb = thumb_rect(ui.ctx, vec2(px, cy), &f);
         let glass = thumb_glass(ui.ctx, thumb, &f, knob, k);

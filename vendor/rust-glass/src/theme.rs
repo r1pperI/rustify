@@ -33,6 +33,9 @@ pub struct Theme {
     /// With [`Theme::flat`]: gives controls the shapes of Windows 11, which has small corners, thin
     /// outlines and sliders that always show their thumb.
     pub fluent: bool,
+    /// With [`Theme::flat`]: controls have wide soft corners instead of round ends, and sliders show
+    /// their thumb and the accent color all the time.
+    pub soft: bool,
     /// Replaces bouncy springs with short, calm ones and turns off stretching.
     pub reduce_motion: bool,
     /// Strengthens outlines and edges.
@@ -76,6 +79,7 @@ impl Default for Theme {
             reduce_transparency: false,
             flat: None,
             fluent: false,
+            soft: false,
             reduce_motion: false,
             increase_contrast: false,
             regular: Material::REGULAR,
@@ -97,9 +101,14 @@ impl Theme {
     /// The default of [`Theme::glass_tint`], between clear and tinted.
     pub const DEFAULT_GLASS_TINT: f32 = 0.35;
 
-    /// Corners of buttons, fields and other controls: round ends, or the small corners of Windows 11.
+    /// Corners of buttons, fields and other controls: round ends, soft corners, or the small ones of
+    /// Windows 11.
     pub fn control_corner(&self) -> Corner {
-        if self.fluent { Corner::Circular(4.0) } else { Corner::Capsule }
+        match () {
+            _ if self.fluent => Corner::Circular(4.0),
+            _ if self.soft => Corner::Radius(11.0),
+            _ => Corner::Capsule,
+        }
     }
 
     /// How far the tint setting is past the default, from 0 to 1.
