@@ -167,7 +167,7 @@ impl Link {
 fn percent(volume: f32) -> u8 {
     if volume <= 0. { 0 } else { (volume.min(1.).powf(CURVE) * 100.).round().max(1.) as u8 }
 }
-const CURVE: f32 = 1.5;
+const CURVE: f32 = 1.2;
 
 /// The slider for a volume that was set in a Spotify app.
 fn slider(percent: u8) -> f32 {
@@ -1079,7 +1079,7 @@ mod tests {
 
     #[test]
     fn the_volume_has_its_finest_steps_where_it_is_quiet() {
-        assert_eq!([0., 0.01, 0.05, 0.1, 0.25, 0.5, 1.].map(percent), [0, 1, 1, 3, 13, 35, 100]);
+        assert_eq!([0., 0.01, 0.05, 0.1, 0.25, 0.5, 1.].map(percent), [0, 1, 3, 6, 19, 44, 100]);
         for p in 0..=100 {
             assert_eq!(percent(slider(p)), p, "what a phone sets stays");
         }
