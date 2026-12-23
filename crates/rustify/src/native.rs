@@ -7,8 +7,12 @@ use super::Arc;
 use super::worker::{FPS, VH, VW};
 #[cfg(windows)]
 use windows::{
-    core::Interface,
-    Win32::{Media::MediaFoundation::*, System::Com::*, UI::Shell::*},
+    core::{w, Interface, PCWSTR},
+    Win32::{
+        Media::MediaFoundation::*,
+        System::Com::*,
+        UI::Shell::{Common::COMDLG_FILTERSPEC, *},
+    },
 };
 
 /// Every track needs a few short-lived buffers of many megabytes. After the
@@ -133,18 +137,26 @@ pub fn pick_folder() -> Option<String> {
 
 #[cfg(windows)]
 pub fn pick_image() -> Option<String> {
-    pick_file()
+    pick_file(None)
+}
+
+/// Shows folders and `soloist.exe` only, so that no other program is chosen by mistake.
+#[cfg(windows)]
+pub fn pick_soloist() -> Option<String> {
+    pick_file(Some(w!("soloist.exe")))
 }
 
 /// Only Windows has a Soloist to choose.
 #[cfg(not(windows))]
-pub fn pick_file() -> Option<String> {
+pub fn pick_soloist() -> Option<String> {
     None
 }
 
 #[cfg(windows)]
-pub fn pick_file() -> Option<String> {
-    std::thread::spawn(|| unsafe {
+fn pick_file(only: Option<PCWSTR>) -> Option<String> {
+    // Handed to the thread as a number: the names are constants.
+    let only = only.map(|name| name.0 as usize);
+    std::thread::spawn(move || unsafe {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok().ok()?;
         let _apt = Apartment;
         let dialog: IFileOpenDialog =
@@ -152,6 +164,9 @@ pub fn pick_file() -> Option<String> {
         dialog
             .SetOptions(FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST)
             .ok()?;
+        if let Some(name) = only.map(|name| PCWSTR(name as *const u16)) {
+            dialog.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: name, pszSpec: name }]).ok()?;
+        }
         dialog.Show(None).ok()?;
         let path = dialog
             .GetResult()

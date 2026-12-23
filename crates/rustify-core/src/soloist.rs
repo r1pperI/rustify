@@ -103,11 +103,17 @@ fn load_key_from(_: &Path) -> Result<ApiKey, SpotifyError> {
     Err(io::Error::from(io::ErrorKind::Unsupported).into())
 }
 
+/// Whether this is the file `soloist.exe`. Any other program must not be started, and above all
+/// not be given the key.
+pub fn is_program(path: &Path) -> bool {
+    path.file_name().is_some_and(|n| n.eq_ignore_ascii_case(PROGRAM)) && path.is_file()
+}
+
 /// Soloist where the listener unpacked it: the chosen file, or one next to Rustify.
 pub fn find_program(chosen: &str) -> Option<PathBuf> {
-    if !chosen.is_empty() {
-        let path = PathBuf::from(chosen);
-        return path.is_file().then_some(path);
+    let path = PathBuf::from(chosen);
+    if is_program(&path) {
+        return Some(path);
     }
     let exe = std::env::current_exe().ok()?;
     let dir = exe.parent()?;
@@ -200,6 +206,20 @@ mod tests {
             assert!(ApiKey::new(bad).is_none(), "{bad:?}");
         }
         assert_eq!(format!("{:?}", ApiKey::new("secret")), "Some(ApiKey(<hidden>))");
+    }
+
+    #[test]
+    fn only_soloist_itself_is_started() {
+        let dir = tempfile::tempdir().unwrap();
+        let (right, wrong) = (dir.path().join(PROGRAM.to_uppercase()), dir.path().join("Rustify-0.2.0.exe"));
+        for file in [&right, &wrong] {
+            fs::write(file, "x").unwrap();
+        }
+        assert_eq!(find_program(right.to_str().unwrap()), Some(right));
+        for path in [wrong, dir.path().join("gone").join(PROGRAM), dir.path().to_path_buf()] {
+            assert!(!is_program(&path), "{path:?}");
+            assert_ne!(find_program(path.to_str().unwrap()), Some(path));
+        }
     }
 
     #[cfg(windows)]

@@ -44,8 +44,7 @@ impl Desk {
         self.player.send(PlayerCommand::SetSoloist { program: form.program.clone(), restart });
     }
     pub fn soloist_picked(&mut self, path: String) {
-        let exe = Path::new(&path).extension().is_some_and(|e| e.eq_ignore_ascii_case("exe"));
-        if !exe {
+        if !soloist::is_program(Path::new(&path)) {
             self.v.soloist.problem = Some("Choose the file soloist.exe from the unpacked folder.");
             return;
         }
