@@ -120,21 +120,21 @@ pub(crate) struct Soloist {
 
 impl Soloist {
     pub fn spawn() -> Self {
-        Self::with(|service| async move { service.run().await })
+        Self::with(SoloistStatus::Off, |service| async move { service.run().await })
     }
 
     /// Connects to a server that is already there, for tests.
     #[cfg(test)]
     pub fn attached(port: u16) -> Self {
-        Self::with(move |mut service| async move {
+        Self::with(SoloistStatus::Starting, move |mut service| async move {
             service.talk(port, None).await;
         })
     }
 
-    fn with<F: std::future::Future<Output = ()>>(run: impl FnOnce(Service) -> F + Send + 'static) -> Self {
+    fn with<F: std::future::Future<Output = ()>>(status: SoloistStatus, run: impl FnOnce(Service) -> F + Send + 'static) -> Self {
         let (orders, inbox) = unbounded_channel();
         let (outbox, events) = mpsc::channel();
-        let info = Arc::new(Mutex::new(SoloistInfo::default()));
+        let info = Arc::new(Mutex::new(SoloistInfo { status, ..Default::default() }));
         let service = Service { inbox, outbox, info: info.clone(), config: None };
         std::thread::spawn(move || {
             if let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() {
@@ -145,6 +145,10 @@ impl Soloist {
     }
 
     pub fn configure(&self, config: Config, restart: bool) {
+        if config.program.is_some() {
+            // Until the service gets to it, so that a song asked for now waits.
+            self.info.lock().unwrap_or_else(|e| e.into_inner()).status = SoloistStatus::Starting;
+        }
         let _ = self.orders.send(Order::Configure(config, restart));
     }
 
@@ -169,6 +173,10 @@ impl Soloist {
     }
     pub fn pause(&self) {
         self.send("pause", json!({}));
+    }
+    /// Asks for the state once more.
+    pub fn ask(&self) {
+        self.send("get_state", json!({}));
     }
     pub fn activate(&self) {
         self.send("activate", json!({}));
