@@ -18,6 +18,8 @@ pub enum Event {
     Changed(Result<Option<String>, &'static str>),
     Picked(Option<String>),
     PickedSoloist(Option<String>),
+    SoloistLoading(u32),
+    SoloistInstalled(Result<PathBuf, rustify_core::soloist_install::Failure>),
     Scanned(bool),
     Cache(Option<u64>),
     ArtistYear(String, Option<u32>),
@@ -284,6 +286,22 @@ impl Jobs {
     pub fn pick_soloist(&self) {
         let j = self.clone();
         tokio::task::spawn_blocking(move || j.send(Event::PickedSoloist(native::pick_soloist())));
+    }
+    /// Gets Soloist from Spotify, in the place of the one that is `installed`.
+    pub fn install_soloist(&self, installed: Option<PathBuf>) {
+        let j = self.clone();
+        tokio::spawn(async move {
+            let shown = std::cell::Cell::new(0);
+            let progress = j.clone();
+            let result = rustify_core::soloist_install::install(installed, move |part| {
+                let percent = (part * 100.) as u32;
+                if shown.replace(percent) != percent {
+                    progress.send(Event::SoloistLoading(percent))
+                }
+            })
+            .await;
+            j.send(Event::SoloistInstalled(result));
+        });
     }
     pub fn cache(&self, clear: bool) {
         let j = self.clone();

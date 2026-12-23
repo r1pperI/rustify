@@ -215,6 +215,8 @@ impl Backdrop {
 pub enum HostCommand {
     /// Put text on the clipboard.
     Copy(String),
+    /// Read the text on the clipboard into [`Context::clipboard_text`] for the next frame.
+    ReadClipboard,
     /// Open a web address in the default browser.
     OpenUrl(String),
     /// Close the window and end [`run`](crate::run).
@@ -287,6 +289,8 @@ pub struct Context {
     pub cursor: Cursor,
     /// Requests to the window host, handled after the frame.
     pub host_commands: Vec<HostCommand>,
+    /// The answer to [`HostCommand::ReadClipboard`], empty if there is no text. Take it.
+    pub clipboard_text: Option<String>,
     pub(crate) uploads: Vec<ImageUpload>,
     pub(crate) removed_images: Vec<ImageId>,
     /// Caret of the focused text field, where an input method shows its
@@ -378,6 +382,7 @@ impl Context {
             quality: crate::Quality::Auto,
             cursor: Cursor::Default,
             host_commands: Vec::new(),
+            clipboard_text: None,
             uploads: Vec::new(),
             removed_images: Vec::new(),
             ime_area: None,

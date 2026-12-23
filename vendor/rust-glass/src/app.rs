@@ -774,6 +774,13 @@ impl<A: App> Host<A> {
                         cb.set_text(s);
                     }
                 }
+                HostCommand::ReadClipboard => {
+                    if self.clipboard.is_none() {
+                        self.clipboard = Clipboard::new(el);
+                    }
+                    self.ctx.clipboard_text = Some(self.clipboard.as_mut().and_then(Clipboard::text).unwrap_or_default());
+                    self.redraw = true;
+                }
                 HostCommand::OpenUrl(u) => open_url(&u),
                 HostCommand::Close => if self.app.close_requested(&mut self.ctx) {
                     self.hide(el);

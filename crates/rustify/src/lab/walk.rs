@@ -1419,19 +1419,26 @@ async fn soloist_is_set_up() {
         w.desk().start_soloist(false);
         w.wait().await;
         assert!(asks(&w));
+        assert!(w.node(tr("Install")).is_some() && w.node(tr("Paste")).is_some());
         w.save(&format!("a0-{tag}-soloist-program"));
+        w.desk().v.soloist.loading = Some(43);
+        w.frames(3);
+        assert!(w.node(tr("Install")).is_none(), "one download at a time");
+        w.save(&format!("a0-{tag}-soloist-loading"));
+        w.desk().v.soloist.loading = None;
         // Any file will do, it is not started without a key.
         let program = std::env::current_exe().ok();
         w.desk().player.send(PlayerCommand::SetSoloist { program, restart: false });
         w.wait().await;
-        w.click(tr("Paste the key"));
-        w.events(&[E::Text("not a key".into())]);
-        w.save(&format!("a1-{tag}-soloist-key"));
-        assert!(w.host.ctx.access_nodes().iter().all(|n| !n.label.contains("not a key") && !format!("{n:?}").contains("not a key")));
-        w.click(tr("Save"));
-        w.wait().await;
+        w.click(tr("Paste"));
+        w.host.ctx.clipboard_text = Some("two words".into());
+        w.frames(3);
+        assert!(w.host.ctx.clipboard_text.is_none() && !rustify_core::soloist::has_key());
+        assert!(w.host.ctx.access_nodes().iter().all(|n| !format!("{n:?}").contains("two words")));
         w.save(&format!("a2-{tag}-soloist-wrong-key"));
-        assert!(!rustify_core::soloist::has_key());
+        w.host.ctx.clipboard_text = Some("not asked for".into());
+        w.frames(3);
+        assert!(w.host.ctx.clipboard_text.take().is_some(), "the clipboard is read for the key only when asked");
         w.go(Route::Settings).await;
         w.save(&format!("a3-{tag}-soloist-settings"));
     }

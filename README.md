@@ -45,12 +45,12 @@ Every push builds `Rustify.exe` for Windows x64. Open the latest run under [Acti
 You need Spotify Premium.
 
 1. Start Rustify and sign in to Spotify.
-2. [Download Soloist](https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates) and unpack it to any folder. Rustify does not include it.
-3. On Home, press **Choose…** and select `soloist.exe`.
-4. Create a [Soloist key](https://developer.spotify.com/dashboard/soloist) and paste it into Rustify.
+2. On Home, press **Install**. Rustify downloads Soloist from Spotify’s server, checks Spotify’s signature and puts it into `%LOCALAPPDATA%\rustify\soloist`. Rustify does not include Soloist. If you already have it, press **Choose…** and select `soloist.exe`.
+3. Press **Get a key**, create a [Soloist key](https://developer.spotify.com/dashboard/soloist) with your own Premium account and copy it.
+4. Press **Paste** in Rustify.
 5. Once: open Spotify on your phone in the same network, play a song, tap the devices icon and choose **Rustify**.
 
-Every build of Soloist works for 90 days. Rustify tells you 14 days before that, and you choose a new one the same way. Soloist keeps its data in `rustify-data` next to `soloist.exe`.
+Every build of Soloist works for 90 days. Rustify downloads a new one by itself 14 days before that and starts it when no music plays. Your key and sign-in stay. Soloist keeps its data in `rustify-data` next to `soloist.exe`.
 
 ## Features
 

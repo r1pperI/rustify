@@ -1552,6 +1552,7 @@ impl Desk {
         #[cfg(feature = "lab")]
         let local = lab::pretend(ctx, &mut self.v, local);
         self.local = local.clone();
+        self.soloist_tick(ctx);
         self.mix_tick();
         let remote_id = self.active_remote_id(local.as_ref());
         if remote_id.is_some() && self.v.connect_remote.is_empty() && local.ab_repeat != rustify_player::AbRepeat::Off {
@@ -1808,6 +1809,8 @@ impl Desk {
                 Event::Picked(Some(path)) => self.add_folder(path),
                 Event::Picked(None) | Event::PickedSoloist(None) => (),
                 Event::PickedSoloist(Some(path)) => self.soloist_picked(path),
+                Event::SoloistLoading(percent) => self.v.soloist.loading = Some(percent),
+                Event::SoloistInstalled(result) => self.soloist_installed(result),
                 Event::Scanned(ok) => {
                     self.v.scanning = false;
                     if std::mem::take(&mut self.v.rescan) {

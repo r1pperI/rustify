@@ -45,12 +45,12 @@
 Нужен Spotify Premium.
 
 1. Запустите Rustify и войдите в Spotify.
-2. [Скачайте Soloist](https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates) и распакуйте в любую папку. В состав Rustify он не входит.
-3. На главной нажмите **Выбрать…** и укажите `soloist.exe`.
-4. Создайте [ключ Soloist](https://developer.spotify.com/dashboard/soloist) и вставьте его в Rustify.
+2. На главной нажмите **Установить**. Rustify скачает Soloist с сервера Spotify, проверит подпись Spotify и положит его в `%LOCALAPPDATA%\rustify\soloist`. В состав Rustify Soloist не входит. Если он у вас уже есть, нажмите **Выбрать…** и укажите `soloist.exe`.
+3. Нажмите **Получить**, создайте [ключ Soloist](https://developer.spotify.com/dashboard/soloist) в своём аккаунте с Premium и скопируйте его.
+4. Нажмите **Вставить** в Rustify.
 5. Один раз: откройте Spotify на телефоне в той же сети, включите песню, нажмите значок устройств и выберите **Rustify**.
 
-Каждая сборка Soloist работает 90 дней. За 14 дней до конца срока Rustify предупредит, и новую версию нужно будет выбрать так же. Свои данные Soloist хранит в папке `rustify-data` рядом с `soloist.exe`.
+Каждая сборка Soloist работает 90 дней. За 14 дней до конца срока Rustify сам скачает новую и запустит её, когда музыка не играет. Ключ и вход сохранятся. Свои данные Soloist хранит в папке `rustify-data` рядом с `soloist.exe`.
 
 ## Возможности
 
