@@ -24,7 +24,7 @@
  "Acoustic": "Akustik",
  "Active": "Aktiv",
  "Adaptive": "Adaptiv",
- "Adaptive follows the display refresh rate.": "Adaptiv folgt der Bildwiederholrate des Displays.",
+ "Adaptive follows the display refresh rate, up to 144 fps. In the background it is 30 fps.": "Adaptiv folgt der Bildwiederholrate des Displays, bis 144 fps. Im Hintergrund sind es 30 fps.",
  "Add a music folder or adjust your search.": "Füge einen Musikordner hinzu oder passe deine Suche an.",
  "Add a track from its menu.": "Füge einen Titel über sein Menü hinzu.",
  "Add folder": "Ordner hinzufügen",

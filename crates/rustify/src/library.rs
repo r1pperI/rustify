@@ -1121,7 +1121,7 @@ impl Desk {
             };
             self.save();
         }
-        para(ui, tr("Adaptive follows the display refresh rate."));
+        para(ui, tr("Adaptive follows the display refresh rate, up to 144 fps. In the background it is 30 fps."));
         if self.setting_switch(ui, tr("Energy saver, 30 fps"), self.extra.eco) {
             self.extra.eco ^= true;
             self.save()

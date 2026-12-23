@@ -79,6 +79,10 @@ mod imp {
     }
 
     pub fn try_acquire() -> Option<Guard> {
+        #[cfg(feature = "lab")]
+        if crate::lab::bench().is_some() {
+            return Some(Guard(None));
+        }
         let name = HSTRING::from(MUTEX);
         unsafe {
             match CreateMutexW(None, false, &name) {

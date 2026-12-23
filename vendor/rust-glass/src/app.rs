@@ -294,23 +294,45 @@ fn a_press_does_not_outlive_its_window() {
 /// Shortest time between frames that the GPU surface does not pace.
 const UNPACED_INTERVAL: Duration = Duration::from_micros(16666);
 
-/// Minimum time between frames. A frame that never reached the GPU surface
-/// (software rendering, or a surface with nothing to present to) returns at
-/// once, so an uncapped frame rate would spin the event loop. Explicit limits
-/// (60/90 fps or Energy saver) are honored even when the surface is unpaced.
-fn frame_interval(limit: Option<Duration>, paced: bool) -> Option<Duration> {
-    if paced { limit } else { limit.or(Some(UNPACED_INTERVAL)) }
+/// Time between frames of a window that is neither focused nor under the pointer.
+const ASIDE_INTERVAL: Duration = Duration::from_micros(33333);
+
+/// Time between frames that suits a screen of this refresh rate, given in millihertz. More than
+/// 144 frames a second only cost power, so a faster screen gets one every second or third refresh.
+/// A little less than a whole refresh, so that waiting for the screen as well does not miss one.
+fn screen_interval(millihertz: u32) -> Duration {
+    let hertz = millihertz.max(30_000) as f64 / 1000.0;
+    let refreshes = ((hertz - 1.0) / 144.0).ceil().max(1.0);
+    Duration::from_secs_f64(refreshes / hertz * 0.97)
+}
+
+/// Minimum time between frames. The surface alone does not hold them back: presenting to a covered
+/// window, and on some drivers to any composed one, returns at once, and so does software
+/// rendering. Without a limit of its own the event loop would spin at hundreds of frames.
+fn frame_interval(limit: Option<Duration>, screen: Option<Duration>, paced: bool, aside: bool) -> Duration {
+    let screen = screen.filter(|_| paced).unwrap_or(UNPACED_INTERVAL);
+    let interval = match limit {
+        Some(limit) if !paced => limit,
+        limit => limit.unwrap_or_default().max(screen),
+    };
+    if aside { interval.max(ASIDE_INTERVAL) } else { interval }
 }
 
 #[test]
-fn frames_the_surface_does_not_pace_are_limited() {
+fn frames_are_limited_whatever_the_surface_does() {
     let eco = Duration::from_micros(33333);
     let fps90 = Duration::from_micros(11111);
-    assert_eq!(frame_interval(None, true), None);
-    assert_eq!(frame_interval(Some(eco), true), Some(eco));
-    assert_eq!(frame_interval(None, false), Some(UNPACED_INTERVAL));
-    assert_eq!(frame_interval(Some(eco), false), Some(eco));
-    assert_eq!(frame_interval(Some(fps90), false), Some(fps90));
+    let at = |hertz: u32| Some(screen_interval(hertz * 1000));
+    let fps = |hertz| (0.97 / at(hertz).unwrap().as_secs_f64()).round() as u32;
+    assert_eq!([60, 75, 144, 170, 240, 320].map(fps), [60, 75, 144, 85, 120, 107]);
+    assert_eq!(frame_interval(None, at(60), true, false), at(60).unwrap());
+    assert_eq!(frame_interval(None, None, true, false), UNPACED_INTERVAL);
+    assert_eq!(frame_interval(Some(eco), at(320), true, false), eco);
+    assert_eq!(frame_interval(Some(fps90), at(60), true, false), at(60).unwrap());
+    assert_eq!(frame_interval(None, at(320), false, false), UNPACED_INTERVAL);
+    assert_eq!(frame_interval(Some(eco), at(320), false, false), eco);
+    assert_eq!(frame_interval(Some(fps90), at(320), false, false), fps90);
+    assert_eq!(frame_interval(None, at(320), true, true), ASIDE_INTERVAL);
 }
 
 /// Pixels per point of a window of `size` pixels, with the zoom of the app as far as it leaves
@@ -346,8 +368,11 @@ struct Host<A: App> {
     clipboard: Option<Clipboard>,
     redraw: bool,
     was_animating: bool,
-    /// The last frame reached the GPU surface, whose present mode paces the next.
+    /// The last frame reached the GPU surface.
     paced: bool,
+    /// What [`screen_interval`] says for the screen the window is on, and when it was asked.
+    screen: Option<Duration>,
+    screen_asked: Option<Instant>,
     error: Option<String>,
     /// When the app asked for a frame with `request_repaint_after`.
     wake_at: Option<Instant>,
@@ -379,6 +404,8 @@ pub fn run(options: Options, app: impl App + 'static) -> Result<(), String> {
         redraw: true,
         was_animating: false,
         paced: false,
+        screen: None,
+        screen_asked: None,
         error: None,
         wake_at: None,
         peaks: Peaks::default(),
@@ -583,6 +610,10 @@ impl<A: App> Host<A> {
         self.last = now;
         self.wake_at = None;
         self.paced = false;
+        if self.screen_asked.is_none_or(|at| now - at > Duration::from_secs(2)) {
+            self.screen_asked = Some(now);
+            self.screen = live.window.current_monitor().and_then(|m| m.refresh_rate_millihertz()).map(screen_interval);
+        }
 
         if let Some(renderer) = &mut live.renderer { self.ctx.apply_stats(renderer.poll_stats()); }
         let scale = live.window.scale_factor();
@@ -1045,12 +1076,11 @@ impl<A: App> ApplicationHandler<HostEvent> for Host<A> {
             self.redraw = true;
         }
         if self.redraw {
-            if let Some(dt) = frame_interval(self.app.frame_limit(), self.paced) {
-                let ready = self.last + dt;
-                if now < ready {
-                    el.set_control_flow(ControlFlow::WaitUntil(ready));
-                    return;
-                }
+            let aside = !live.window.has_focus() && self.ctx.input.pointer.is_none() && self.events.is_empty();
+            let ready = self.last + frame_interval(self.app.frame_limit(), self.screen, self.paced, aside);
+            if now < ready {
+                el.set_control_flow(ControlFlow::WaitUntil(ready));
+                return;
             }
             live.window.request_redraw();
             el.set_control_flow(ControlFlow::Wait);

@@ -24,7 +24,7 @@
  "Acoustic": "Акустика",
  "Active": "Active",
  "Adaptive": "Адаптивный",
- "Adaptive follows the display refresh rate.": "Адаптивный режим следует частоте обновления экрана.",
+ "Adaptive follows the display refresh rate, up to 144 fps. In the background it is 30 fps.": "Адаптивный режим следует частоте обновления экрана, до 144 кадров в секунду. В фоне – 30.",
  "Add a music folder or adjust your search.": "Добавьте папку с музыкой или измените запрос.",
  "Add a track from its menu.": "Добавьте трек через его меню.",
  "Add folder": "Добавить папку",

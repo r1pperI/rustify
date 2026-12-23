@@ -1549,6 +1549,8 @@ impl Desk {
         }
         self.sync_connect(ctx);
         let local = self.player.snapshot();
+        #[cfg(feature = "lab")]
+        let local = lab::pretend(ctx, &mut self.v, local);
         self.local = local.clone();
         self.mix_tick();
         let remote_id = self.active_remote_id(local.as_ref());
