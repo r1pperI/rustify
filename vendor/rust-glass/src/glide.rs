@@ -16,6 +16,8 @@ pub(crate) struct Glide {
     /// The areas that scroll sideways and up and down.
     areas: [Option<Id>; 2],
     from: Vec2,
+    /// Where the pointer was last. It may leave the window, and the content goes on.
+    last: Vec2,
     /// The pointer went away from the start with the button down, so its release ends it.
     held: bool,
 }
@@ -41,12 +43,13 @@ impl Context {
         let can = |id: Option<Id>, axis: usize| id.filter(|id| areas.iter().any(|a| a.0 == *id && a.1[axis]));
         let i = &mut self.input;
         if let Some(mut g) = self.glide.take() {
-            let away = i.pointer.map(|p| p - g.from);
-            g.held |= i.middle_down && away.is_some_and(|d| d.x.abs().max(d.y.abs()) > REST);
+            g.last = i.pointer.unwrap_or(g.last);
+            let d = g.last - g.from;
+            g.held |= i.middle_down && d.x.abs().max(d.y.abs()) > REST;
             let pressed = i.pressed || i.secondary_clicked || i.middle_pressed;
             let gone = g.areas.iter().enumerate().all(|(n, a)| can(*a, n).is_none());
             let over = i.scroll != Vec2::ZERO || !i.focused || gone || i.middle_released && g.held;
-            let Some(d) = away.filter(|_| !pressed && !over && !i.take_key(Key::Escape)) else {
+            if pressed || over || i.take_key(Key::Escape) {
                 // The press that ends it does nothing else.
                 if pressed {
                     (i.pressed, i.down, i.secondary_clicked) = (false, false, false);
@@ -54,7 +57,7 @@ impl Context {
                 }
                 self.request_repaint();
                 return;
-            };
+            }
             let by = vec2(if g.areas[0].is_some() { speed(d.x) } else { 0.0 }, if g.areas[1].is_some() { speed(d.y) } else { 0.0 });
             if by != Vec2::ZERO {
                 i.scroll = by * -self.dt;
@@ -68,7 +71,7 @@ impl Context {
         } else if let Some(from) = i.pointer.filter(|_| i.middle_pressed && !i.down) {
             let areas = [can(self.scroll_target[0], 0), can(self.scroll_target[1], 1)];
             if areas != [None; 2] {
-                self.glide = Some(Glide { areas, from, held: false });
+                self.glide = Some(Glide { areas, from, last: from, held: false });
                 self.request_repaint();
             }
         }
@@ -154,7 +157,11 @@ mod tests {
         let low = p.offset;
         p.run(30, &[PointerMoved(vec2(200.0, 10.0))]);
         assert!(p.offset < low, "above the start it goes up");
-        p.run(3, &[PointerDown]);
+        p.run(30, &[PointerMoved(vec2(200.0, 290.0))]);
+        let low = p.offset;
+        p.run(30, &[PointerLeft]);
+        assert!(p.offset > low, "it goes on when the pointer leaves the window");
+        p.run(3, &[PointerMoved(vec2(200.0, 290.0)), PointerDown]);
         p.run(3, &[PointerUp]);
         let at = p.offset;
         p.run(30, &[PointerMoved(vec2(200.0, 290.0))]);
