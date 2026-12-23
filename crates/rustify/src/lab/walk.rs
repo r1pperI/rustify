@@ -1135,11 +1135,16 @@ async fn player_bar_columns() {
             }).collect(),
             ..Default::default()
         });
-        for width in [340, 400, 559, 560, 620, 859, 860, 1040] {
+        for width in [340, 400, 559, 560, 620, 700, 760, 859, 860, 1040] {
             bar.2 = width as f32;
             host.step(&mut bar, 0.05, &[]);
             let find = |s: &str| host.ctx.access_nodes().iter().find(|n| n.label == s).map(|n| n.rect);
             let heart = find("Add to Liked Songs");
+            let (volume, more) = (find("Volume").expect("the volume"), find("More controls").unwrap());
+            let before = if width < 560 { "Seek" } else { "Repeat is off" };
+            assert!(volume.width() >= 44., "{width}: {volume:?}");
+            assert!(find(before).unwrap().right() + 30. <= volume.left(), "{width}: {volume:?}");
+            assert!(volume.right() <= more.left() || width < 560 && volume.right() <= width as f32, "{width}: {volume:?}");
             if width == 340 {
                 assert!(heart.is_none());
                 continue;
@@ -1157,6 +1162,33 @@ async fn player_bar_columns() {
             let image = image::RgbaImage::from_raw(1060, 540, host.pixels()).unwrap();
             image::imageops::crop_imm(&image, 0, 0, width + 16, 112).to_image()
                 .save(out.join(format!("bar-{case}-{width}.png"))).unwrap();
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
+async fn the_volume_is_there_at_every_size() {
+    for size in [(760, 540), (900, 600), (1060, 700), (1200, 760), (1340, 844), (1904, 1026)] {
+        let mut w = Walk::new(size).await;
+        for skin in [Skin::Glass, Skin::Spotify] {
+            w.app.0.set_skin(&mut w.host.ctx, skin);
+            for (pane, open) in [(Pane::None, "closed"), (Pane::Queue, "queue")] {
+                w.app.0.v.pane = pane;
+                w.wait().await;
+                let case = format!("{skin:?}-{}-{open}", size.0);
+                // The page may have controls of the same name, so look only at the bar.
+                let bar = |s: &str| w.host.ctx.access_nodes().iter().map(|n| (n.rect, n.label == s)).filter(|(r, it)| *it && r.center().y > size.1 as f32 - 110.).map(|(r, _)| r).last();
+                let volume = bar("Volume").unwrap_or_else(|| panic!("{case}: no volume"));
+                assert!(volume.width() >= 44. && volume.right() <= size.0 as f32, "{case}: {volume:?}");
+                for other in ["More controls", "Lyrics", "Queue", "Repeat is off", "Next", "Seek", "Devices"] {
+                    if let Some(r) = bar(other) {
+                        let apart = r.right() <= volume.left() + 2. || volume.right() <= r.left() + 2. || r.bottom() <= volume.top() + 2. || volume.bottom() <= r.top() + 2.;
+                        assert!(apart, "{case}: {other} {r:?} {volume:?}");
+                    }
+                }
+                w.save(&format!("volume-{case}"));
+            }
         }
     }
 }

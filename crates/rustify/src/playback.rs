@@ -316,7 +316,7 @@ impl Desk {
                 if !locked {
                     let wheel = ui.scroll_wheel(ui.make_id("volume-wheel"), b, false, true);
                     if wheel.y != 0.0 {
-                        let next = (v + wheel.y / 56.0 * 0.05).clamp(0.0, 1.0);
+                        let next = (v + wheel.y / 56.0 * 0.02).clamp(0.0, 1.0);
                         if next != v {
                             v = next;
                             changed = true;
@@ -513,19 +513,18 @@ impl Desk {
             self.steps(ui, vec2(a.left() + mid, a.top() + 34.));
             self.more_button(ui, sub(a, right, 17., 34., 34.), false);
             if !speaking {
-                self.progress(ui, sub(a, 10., 64., w - 20., 32.));
+                self.progress(ui, sub(a, 10., 64., w - 126., 32.));
             }
+            self.volume(ui, sub(a, w - 112., 63., 98., 34.));
             return;
         }
-        let panes = w >= 620.;
-        let mid_w = (w * 0.36).clamp(220., 368.);
+        let mid_w = (w * 0.36).clamp(200., 368.);
         // Keep room for at least a short track line, then centre the transport.
         // When the full tool row would squeeze it, let the transport give way
         // just enough instead of jumping to a breakpoint.
-        let track_min = 150.;
+        let (loud, panes, track_min) = bar_tools(w, mid_w);
         let needed = 74. + track_min + 12. + mid_w * 0.5;
-        let volume_fits = needed <= w - 260. - 12. - mid_w * 0.5;
-        let tools = if volume_fits { 260. } else if panes { 124. } else { 52. };
+        let tools = tools_width(loud, panes);
         let limit = w - tools - 12. - mid_w * 0.5;
         let mid = (w * 0.5).clamp(needed, limit.max(needed));
         let room = (mid - mid_w * 0.5 - 12. - 74.).max(0.);
@@ -535,9 +534,7 @@ impl Desk {
             self.progress(ui, sub(a, mid - mid_w * 0.5, 43., mid_w, 32.));
         }
         let x = w - 122.;
-        if volume_fits {
-            self.volume(ui, sub(a, x - 138., 21., 126., 34.))
-        }
+        self.volume(ui, sub(a, w - tools, 21., loud, 34.));
         if panes {
             for (n, i, label, pane) in [(0., Icon::Lyrics, "Lyrics", Pane::Lyrics), (1., Icon::MusicQueue, "Queue", Pane::Queue)] {
                 if icon(ui, label, sub(a, x + n * 36., 20., 36., 36.), i, tr(label), self.v.pane == pane) {
@@ -545,7 +542,7 @@ impl Desk {
                 }
             }
         }
-        self.more_button(ui, sub(a, x + 72., 20., 36., 36.), volume_fits)
+        self.more_button(ui, sub(a, x + 72., 20., 36., 36.), panes)
     }
     fn steps(&mut self, ui: &mut Ui, mid: Vec2) {
         let busy = self.audio.audio_loading || self.v.pending_play.is_some();
@@ -591,9 +588,9 @@ impl Desk {
     pub fn more_id() -> Id {
         Id::new("player-menu")
     }
-    pub fn more_button(&mut self, ui: &mut Ui, a: Rect, volume: bool) {
+    pub fn more_button(&mut self, ui: &mut Ui, a: Rect, panes: bool) {
         self.v.more = a;
-        self.v.more_has_volume = volume;
+        self.v.more_has_panes = panes;
         let on = ui.ctx.popup_open(Self::more_id());
         if icon(ui, "more", a, Icon::Ellipsis, tr("More controls"), on) {
             ui.ctx.toggle_popup(Self::more_id())
@@ -603,12 +600,8 @@ impl Desk {
     pub fn more_menu(&mut self, ctx: &mut Context, width: f32) {
         let id = Self::more_id();
         let (mut close, mut song) = (false, false);
-        let volume = self.v.more_has_volume;
+        let panes = self.v.more_has_panes;
         rust_glass::widgets::popup::popup(ctx, id, self.v.more, 232., |ui| {
-            if !volume {
-                let a = row(ui, 40.);
-                self.volume(ui, sub(a, 6., 3., a.width() - 16., 34.))
-            }
             let audio = self.audio.clone();
             if width < 560. && audio.context_uri != rustify_core::dj::URI {
                 if ui.add(MenuItem::new(tr("Shuffle")).icon(Icon::Shuffle).checked(audio.shuffle)).clicked() {
@@ -627,7 +620,7 @@ impl Desk {
             if audio.now_playing.as_ref().is_some_and(|t| t.narration.is_none()) && ui.add(MenuItem::new(tr("Song options")).icon(Icon::Music)).clicked() {
                 (close, song) = (true, true)
             }
-            if width < 620. {
+            if !panes {
                 for (i, label, pane) in [(Icon::Lyrics, "Lyrics", Pane::Lyrics), (Icon::MusicQueue, "Queue", Pane::Queue)] {
                     if ui.add(MenuItem::new(tr(label)).icon(i).checked(self.v.pane == pane)).clicked() {
                         self.flip(pane);
@@ -908,6 +901,19 @@ impl Desk {
         }
     }
 }
+/// What the tools at the right of the floating player take: volume, lyrics and queue, menu.
+fn tools_width(loud: f32, panes: bool) -> f32 {
+    loud + if panes { 134. } else { 62. }
+}
+/// How wide the volume is, whether lyrics and queue have buttons, and the least room for the
+/// title, in a floating player of width `w` with a seek line of `mid`. The volume is always there.
+fn bar_tools(w: f32, mid: f32) -> (f32, bool, f32) {
+    let rest = |panes| w - 98. - mid - tools_width(0., panes);
+    let panes = rest(true) >= 210.;
+    let loud = (rest(panes) * 0.42).clamp(83., 160.);
+    (loud, panes, (rest(panes) - loud).clamp(114., 190.))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

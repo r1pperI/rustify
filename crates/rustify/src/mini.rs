@@ -743,7 +743,7 @@ pub fn draw(
         });
         if snapshot.can_volume {
             let wheel=ui.scroll_wheel(ui.make_id("mini-speaker-wheel"),l.mute,false,true);
-            if wheel.y!=0. { action=Some(MiniAction::Volume((volume+wheel.y/56.*0.05).clamp(0.,1.))); }
+            if wheel.y!=0. { action=Some(MiniAction::Volume((volume+wheel.y/56.*0.02).clamp(0.,1.))); }
         }
 
         // Seek previews are keyed by playback identity. An old drag cannot

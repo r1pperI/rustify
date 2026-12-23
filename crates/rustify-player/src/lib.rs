@@ -1442,7 +1442,7 @@ impl Engine {
     fn play_stream(&mut self, track: Track, format: u32, audio: StreamDecoder) {
         let sample_rate = audio.sample_rate();
         let output = AudioOutput::play_decoder(
-            audio, track.duration_ms, self.output.as_deref(), self.eq.clone(), self.state.volume, &stream_title(&track),
+            audio, track.duration_ms, self.output.as_deref(), self.eq.clone(), cast::gain(self.state.volume), &stream_title(&track),
         );
         self.start_output(output, track.duration_ms, format, sample_rate);
     }
@@ -1810,7 +1810,7 @@ impl Engine {
         // Level DJ narration before master volume, outside music EQ/effects.
         level_narration(&mut audio.samples);
         let output = AudioOutput::play_owned(audio.samples, audio.sample_rate, audio.channels,
-            self.output.as_deref(), Arc::new(EqShared::new()), self.state.volume, &stream_title(&track));
+            self.output.as_deref(), Arc::new(EqShared::new()), cast::gain(self.state.volume), &stream_title(&track));
         self.start_output(output, track.duration_ms, format, audio.sample_rate);
     }
 
@@ -1854,7 +1854,7 @@ impl Engine {
                         self.state.volume = v.clamp(0.0, 1.0);
                         self.link.volume(self.state.volume);
                         if let Some(player) = self.player.as_ref() {
-                            player.set_volume(self.state.volume);
+                            player.set_volume(cast::gain(self.state.volume));
                         }
                         self.publish();
                     }

@@ -252,20 +252,30 @@ impl Desk {
         if !speaking {
             self.progress(ui, sub(a, (w - mid) * 0.5, 45., mid, 32.));
         }
-        // The volume slider takes 134 more pixels from the right-hand tools, so
-        // only draw it when the timeline still clears them by a small gap.
-        let loud = w - 348. - (w + mid) * 0.5 >= 8.;
+        // The volume is always there. What else has no room is in the menu.
+        let room = (w - mid) * 0.5 - 18.;
+        let wide = if room >= 338. { 128. } else { 94. };
+        let icons = ((room - 40. - wide) / 34.).max(0.) as usize;
         let mut x = w - 44.;
-        self.more_button(ui, sub(a, x, 23., 34., 34.), loud);
+        self.more_button(ui, sub(a, x, 23., 34., 34.), icons >= 2);
         x -= 34.;
-        if icon(ui, "full-screen", sub(a, x, 23., 34., 34.), Icon::ArrowsOut, tr("Full screen"), false) {
-            self.full_screen()
+        if icons >= 3 {
+            if icon(ui, "full-screen", sub(a, x, 23., 34., 34.), Icon::ArrowsOut, tr("Full screen"), false) {
+                self.full_screen()
+            }
+            x -= 34.;
         }
-        if loud {
-            x -= 134.;
-            self.volume(ui, sub(a, x, 23., 128., 34.))
-        }
-        for (i, label, pane) in [(Icon::Connect, "Devices", Pane::Connect), (Icon::MusicQueue, "Queue", Pane::Queue), (Icon::Lyrics, "Lyrics", Pane::Lyrics), (Icon::TrackDetails, "Song details", Pane::Details)] {
+        x -= wide - 28.;
+        self.volume(ui, sub(a, x, 23., wide, 34.));
+        for (least, i, label, pane) in [
+            (4, Icon::Connect, "Devices", Pane::Connect),
+            (2, Icon::MusicQueue, "Queue", Pane::Queue),
+            (2, Icon::Lyrics, "Lyrics", Pane::Lyrics),
+            (5, Icon::TrackDetails, "Song details", Pane::Details),
+        ] {
+            if icons < least {
+                continue;
+            }
             x -= 34.;
             if icon(ui, label, sub(a, x, 23., 34., 34.), i, tr(label), self.v.pane == pane) {
                 self.flip(pane)

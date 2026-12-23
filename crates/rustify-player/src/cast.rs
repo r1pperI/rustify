@@ -162,8 +162,24 @@ impl Link {
     }
 }
 
+/// Soloist takes whole percents. A slider spends more of its way on the quiet ones, where a percent
+/// is easy to hear, and its first step is the quietest there is instead of silence.
 fn percent(volume: f32) -> u8 {
-    (volume.clamp(0., 1.) * 100.).round() as u8
+    if volume <= 0. { 0 } else { (volume.min(1.).powf(CURVE) * 100.).round().max(1.) as u8 }
+}
+const CURVE: f32 = 1.5;
+
+/// The slider for a volume that was set in a Spotify app.
+fn slider(percent: u8) -> f32 {
+    (f32::from(percent) / 100.).powf(1. / CURVE)
+}
+
+/// The factor for samples that Rustify plays itself, so that local files and the DJ are as loud as
+/// Spotify's songs next to them. Measured on Soloist 2.1.1: even steps of loudness, and in the
+/// lowest quarter straight down to silence.
+pub(crate) fn gain(volume: f32) -> f32 {
+    let p = volume.clamp(0., 1.).powf(CURVE);
+    if p >= 0.25 { (5.5 * (p - 1.)).exp() } else { p * 4. * (5.5f32 * -0.75).exp() }
 }
 
 /// The song Soloist plays for the engine.
@@ -249,7 +265,7 @@ impl Engine {
         // While a slider moves, the answers are behind it.
         let echo = self.link.volume_sent.is_some_and(|at| at.elapsed() < Duration::from_secs(1));
         if !echo && percent(self.state.volume) != volume {
-            self.state.volume = f32::from(volume) / 100.;
+            self.state.volume = slider(volume);
             self.publish();
         }
     }
@@ -1061,6 +1077,19 @@ mod tests {
     }
 
     #[test]
+    fn the_volume_has_its_finest_steps_where_it_is_quiet() {
+        assert_eq!([0., 0.01, 0.05, 0.1, 0.25, 0.5, 1.].map(percent), [0, 1, 1, 3, 13, 35, 100]);
+        for p in 0..=100 {
+            assert_eq!(percent(slider(p)), p, "what a phone sets stays");
+        }
+        assert_eq!((gain(0.), gain(1.)), (0., 1.));
+        for (p, measured) in [(1, 9.48e-5), (5, 4.73e-4), (10, 9.26e-4), (25, 2.25e-3), (35, 3.91e-3), (49, 8.99e-3)] {
+            let off = 20. * (gain(slider(p)) / gain(slider(49)) / (measured / 8.99e-3f32)).log10();
+            assert!(off.abs() < 1.5, "{p} %: {off} dB off");
+        }
+    }
+
+    #[test]
     fn a_phone_can_pause_skip_and_change_the_volume() {
         let rig = Rig::new();
         rig.play(&["a", "b", "c"]);
@@ -1071,7 +1100,7 @@ mod tests {
         rig.plays("a");
         std::thread::sleep(Duration::from_millis(1100));
         rig.phone(|f| f.out.push(json!({ "type": "volume_changed", "volume": 35 })));
-        rig.until("the volume", |s| (s.volume - 0.35).abs() < 0.001);
+        rig.until("the volume", |s| (s.volume - slider(35)).abs() < 0.001);
         rig.player.seek_ms(0);
         // Soloist would go on to its autoplay, the queue here knows better.
         let rig = Rig::new();

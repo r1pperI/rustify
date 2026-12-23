@@ -641,9 +641,9 @@ pub struct View {
     pub page_scroll: f32,
     /// The line of buttons in the head of a list, where the Spotify version puts its sort order.
     pub head_actions: Rect,
-    /// The button the player menu grows from, and whether volume is in reach without it.
+    /// The button the player menu grows from, and whether lyrics and queue are in reach without it.
     pub more: Rect,
-    pub more_has_volume: bool,
+    pub more_has_panes: bool,
     pub local_filter: String,
     pub pane: Pane,
     pub last_pane: Pane,
