@@ -74,7 +74,8 @@ impl Widget for Slider<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let k = self.scale;
         let flat = ui.ctx.theme.flat.is_some();
-        let rest = if flat { vec2(12.0, 12.0) } else { vec2(37.0, 24.0) * k };
+        let fluent = flat && ui.ctx.theme.fluent;
+        let rest = if fluent { vec2(18.0, 18.0) } else if flat { vec2(12.0, 12.0) } else { vec2(37.0, 24.0) * k };
         let lifted = vec2(50.4, 34.6) * k;
         let track_h = if flat { 4.0 } else { 7.2 * k };
         let w = self.width.unwrap_or_else(|| ui.available_width().clamp(80.0, 420.0));
@@ -139,7 +140,7 @@ impl Widget for Slider<'_> {
         let cy = r.rect.center().y;
         // A flat slider shows its thumb and the accent only while it is in use.
         let used = r.hovered || r.held || r.focused;
-        let accent = self.tint.filter(|_| !flat || !used).unwrap_or(ui.ctx.theme.accent);
+        let accent = self.tint.filter(|_| !flat || !used && !fluent).unwrap_or(ui.ctx.theme.accent);
         let track_c = self.track.unwrap_or(ui.surface.strong_fill_color());
         let knob = self.knob.unwrap_or(ui.surface.thumb_color());
         let track = Rect::from_center_size(r.rect.center(), vec2(w, track_h));
@@ -165,7 +166,13 @@ impl Widget for Slider<'_> {
                 }
             }
         }
-        if !flat || used {
+        if fluent {
+            // A dot of the accent color in a grey ring. It grows under the pointer.
+            let grow = if r.held { 5.0 } else if r.hovered { 7.0 } else { 6.0 };
+            p.fill(thumb, Corner::Capsule, Color::hex(0x454545));
+            p.stroke(thumb, Corner::Capsule, 1.0, Color::black(0.25));
+            p.fill(Rect::from_center_size(thumb.center(), crate::geometry::Vec2::splat(grow * 2.0 - 2.0)), Corner::Capsule, accent);
+        } else if !flat || used {
             p.glass(&glass);
         }
         ui.focus_ring(r.id, thumb, Corner::Capsule);

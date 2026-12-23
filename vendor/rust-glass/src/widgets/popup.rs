@@ -62,7 +62,12 @@ pub fn popup_at(ctx: &mut Context, id: Id, anchor: Rect, at: Option<Vec2>, width
         Some(at) => Rect::from_min_size(at, size).clamp_inside(ctx.screen.shrink(8.0)),
         None => place(anchor, size, ctx.screen),
     };
-    let target = if open { full } else { anchor };
+    let fluent = ctx.theme.fluent;
+    if fluent {
+        // It unfolds in place instead of growing out of its button.
+        s.shape = SpringRect::new(full.translate(vec2(0.0, -8.0 * (1.0 - s.t.value.clamp(0.0, 1.0)))));
+    }
+    let target = if open || fluent { full } else { anchor };
     let (pt, st) = if open {
         (ctx.tuning(Tuning::new(0.36, 0.80)), ctx.tuning(Tuning::new(0.40, 0.72)))
     } else {
@@ -88,6 +93,7 @@ pub fn popup_at(ctx: &mut Context, id: Id, anchor: Rect, at: Option<Vec2>, width
 
     let m = ctx.theme.regular.lerp(&ctx.theme.thick, t);
     let radius = lerp(anchor.height() * 0.5, 22.0, t).min(shape.height() * 0.5);
+    let radius = if fluent { 8.0 } else { radius };
     // The bubble fades in and out over the same stretch in which the
     // control that opened it fades the other way, so the two cross over
     // instead of the bubble lingering on top.
@@ -202,7 +208,7 @@ pub fn tooltip(ctx: &mut Context, id: Id, anchor: Rect, text: &str) {
     let e = smoothstep(0.0, 1.0, t);
     let r = r.scale_from_center(0.9 + 0.1 * e, 0.9 + 0.1 * e);
     let layer = ctx.layer(Id::new("tooltip"), Order::Tooltip);
-    let mut g = Glass::new(r, Corner::Capsule, ctx.theme.thick).presence(e);
+    let mut g = Glass::new(r, ctx.theme.control_corner(), ctx.theme.thick).presence(e);
     g.material.shadow_radius = 14.0;
     g.material.shadow_y = 5.0;
     let a = ctx.prepare_glass(key, &mut g, false);

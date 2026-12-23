@@ -150,6 +150,7 @@ pub(crate) struct Paint {
     pub glass_tint: f32,
     pub reduce_transparency: bool,
     pub flat: Option<Color>,
+    pub fluent: bool,
     pub software: bool,
     pub increase_contrast: bool,
 }
@@ -304,8 +305,16 @@ impl Painter<'_> {
         l.shapes.push(s);
     }
 
+    /// Nothing on Windows 11 is as round as glass: 8 points for panels, 4 for what is smaller.
+    fn shaped(&self, corner: Corner, size: Vec2) -> Corner {
+        match corner {
+            Corner::Radius(r) if self.paint.fluent => Corner::Circular(r.min(if size.y < 60.0 { 4.0 } else { 8.0 })),
+            corner => corner,
+        }
+    }
+
     fn round(&self, s: &mut ShapeInst, r: Rect, corner: Corner) {
-        let (rad, n) = corner.resolve(r.size());
+        let (rad, n) = self.shaped(corner, r.size()).resolve(r.size());
         s.radius = [rad.x * self.paint.ppp, rad.y * self.paint.ppp];
         s.power = n;
     }
@@ -317,7 +326,7 @@ impl Painter<'_> {
     /// The new mask is combined with the painter's current mask, so content a
     /// widget masks for itself still fades at the edge of a scroll area.
     pub fn add_mask(&mut self, rect: Rect, corner: impl Into<Corner>, invert: bool, feather: Feather) -> u32 {
-        let (rad, n) = corner.into().resolve(rect.size());
+        let (rad, n) = self.shaped(corner.into(), rect.size()).resolve(rect.size());
         let s = self.paint.ppp;
         let f = feather;
         let m = MaskInst {
@@ -589,16 +598,25 @@ impl Painter<'_> {
                 None if lens => continue,
                 None => face,
             };
+            let floats = m.shadow > 0.2;
+            let size = sh.rect.size();
             let corner = match sh.corner {
                 Corner::Radius(r) => Corner::Radius(r.min(RADIUS)),
+                // What is as wide as tall is a knob or a round button, and stays one.
+                Corner::Capsule if self.paint.fluent && size.x > size.y * 1.25 => {
+                    Corner::Circular(if floats { RADIUS } else { RADIUS * 0.5 })
+                }
                 corner => corner,
             };
             // Controls lie flat, only what floats over the content casts a shadow.
-            if m.shadow > 0.2 {
+            if floats {
                 let under = sh.rect.translate(vec2(0.0, m.shadow_y * 0.5));
                 self.shadow(under, corner, m.shadow_radius, Color::black(0.5 * g.presence));
             }
             self.fill(sh.rect, corner, color.fade(g.presence));
+            if self.paint.fluent && !lens && floats {
+                self.stroke(sh.rect, corner, 1.0, Color::white(0.09 * g.presence));
+            }
         }
     }
 

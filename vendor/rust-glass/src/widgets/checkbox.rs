@@ -46,7 +46,7 @@ impl Widget for Checkbox<'_> {
             vec2(r.rect.min.x + b * 0.5, r.rect.center().y),
             Vec2::splat(b * (1.0 + 0.12 * gel.amount)),
         );
-        check_face(ui, &r, &gel, c, Corner::Radius(7.0), t);
+        check_face(ui, &r, &gel, c, Corner::Radius(if ui.ctx.theme.fluent { 4.0 } else { 7.0 }), t);
         // Tick drawn stroke by stroke.
         let k = (t * 1.1).clamp(0.0, 1.0);
         let p0 = c.center() + vec2(-5.0, 0.4);

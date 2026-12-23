@@ -195,7 +195,8 @@ impl Widget for TextEdit<'_> {
         if r.hovered {
             ui.ctx.cursor = Cursor::Text;
         }
-        let corner = if multi { Corner::Radius(16.0) } else { Corner::Capsule };
+        let corner = if multi { Corner::Radius(16.0) } else { ui.ctx.theme.control_corner() };
+        let fluent = ui.ctx.theme.fluent && ui.ctx.theme.flat.is_some();
         let mut left = 14.0;
         if self.icon.is_some() {
             left += 22.0;
@@ -399,7 +400,16 @@ impl Widget for TextEdit<'_> {
         let hov = ui.ctx.animate_bool(id.with("h"), r.hovered, Tuning::SNAP);
         let accent = ui.ctx.theme.accent;
         let mut s = ui.surface;
-        if ui.surface.is_glass() {
+        if fluent {
+            // An outline with a line at the bottom, which takes the accent color with the focus.
+            s = crate::theme::Surface::Glass { dark: 1.0 };
+            let face = Color::white(0.06 + 0.025 * hov).lerp(Color::hex(0x1f1f1f), f);
+            let mut p = ui.painter();
+            p.fill(r.rect, corner, face);
+            p.stroke(r.rect, corner, 1.0, Color::white(0.08));
+            let rule = Rect { min: vec2(r.rect.min.x + 1.5, r.rect.max.y - 1.0 - f), max: vec2(r.rect.max.x - 1.5, r.rect.max.y) };
+            p.fill(rule, 1.0, Color::white(0.45).lerp(accent, f));
+        } else if ui.surface.is_glass() {
             let c = s.fill_color();
             ui.painter().fill(r.rect, corner, c.fade(1.0 + 0.4 * hov));
         } else {

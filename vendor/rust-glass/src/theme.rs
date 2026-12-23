@@ -1,7 +1,7 @@
 //! Appearance and accessibility settings shared by every widget.
 
 use crate::color::Color;
-use crate::material::Material;
+use crate::material::{Corner, Material};
 
 /// Appearance and accessibility settings. Change them through
 /// [`Context::theme`](crate::Context::theme) at any time.
@@ -30,6 +30,9 @@ pub struct Theme {
     /// Paints glass as plain surfaces of this color. Nothing is captured or blurred then, so the
     /// renderer keeps no backdrops in memory.
     pub flat: Option<Color>,
+    /// With [`Theme::flat`]: gives controls the shapes of Windows 11, which has small corners, thin
+    /// outlines and sliders that always show their thumb.
+    pub fluent: bool,
     /// Replaces bouncy springs with short, calm ones and turns off stretching.
     pub reduce_motion: bool,
     /// Strengthens outlines and edges.
@@ -72,6 +75,7 @@ impl Default for Theme {
             adaptive: true,
             reduce_transparency: false,
             flat: None,
+            fluent: false,
             reduce_motion: false,
             increase_contrast: false,
             regular: Material::REGULAR,
@@ -92,6 +96,11 @@ impl Default for Theme {
 impl Theme {
     /// The default of [`Theme::glass_tint`], between clear and tinted.
     pub const DEFAULT_GLASS_TINT: f32 = 0.35;
+
+    /// Corners of buttons, fields and other controls: round ends, or the small corners of Windows 11.
+    pub fn control_corner(&self) -> Corner {
+        if self.fluent { Corner::Circular(4.0) } else { Corner::Capsule }
+    }
 
     /// How far the tint setting is past the default, from 0 to 1.
     pub(crate) fn tint_above_default(&self) -> f32 {

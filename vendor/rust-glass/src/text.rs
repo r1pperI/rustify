@@ -270,11 +270,13 @@ impl TextEngine {
         let sans = pick(
             &db,
             &[
+                #[cfg(windows)]
+                "Segoe UI Variable",
+                #[cfg(windows)]
+                "Segoe UI",
                 "SF Pro Text",
                 ".SF NS",
                 "Inter",
-                "Segoe UI Variable",
-                "Segoe UI",
                 "Cantarell",
                 "Noto Sans",
                 "DejaVu Sans",

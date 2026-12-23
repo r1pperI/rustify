@@ -46,8 +46,11 @@ impl Widget for Toggle<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let k = self.scale;
         let flat = ui.ctx.theme.flat.is_some();
-        let size = if flat { vec2(42.0, 24.0) } else { vec2(60.0, 27.0) } * k;
-        let rest = if flat { vec2(20.0, 20.0) } else { vec2(36.0, 23.0) } * k;
+        let fluent = flat && ui.ctx.theme.fluent;
+        // The switch of Windows has one size.
+        let k = if fluent { 1.0 } else { k };
+        let size = if fluent { vec2(40.0, 20.0) } else if flat { vec2(42.0, 24.0) } else { vec2(60.0, 27.0) } * k;
+        let rest = if fluent { vec2(12.0, 12.0) } else if flat { vec2(20.0, 20.0) } else { vec2(36.0, 23.0) } * k;
         let lifted = vec2(52.0, 35.0) * k;
         let st = TextStyle::new(ui.ctx.theme.body_size);
         let text = (!self.label.is_empty()).then(|| ui.layout_text(self.label, &st));
@@ -63,7 +66,7 @@ impl Widget for Toggle<'_> {
         if r.hovered {
             ui.ctx.cursor = Cursor::Pointer;
         }
-        let pad = 2.0 * k;
+        let pad = if fluent { 4.0 } else { 2.0 * k };
         let ox = track.min.x;
         let x0 = pad + rest.x * 0.5;
         let x1 = track.width() - pad - rest.x * 0.5;
@@ -104,9 +107,18 @@ impl Widget for Toggle<'_> {
         if let Some(l) = &text {
             p.text(vec2(rect.min.x, rect.center().y - l.size.y * 0.5), l, tc);
         }
-        p.fill(track, Corner::Capsule, off);
-        p.fill(track, Corner::Capsule, on_c.fade(t));
-        p.glass(&glass);
+        if fluent {
+            let edge = Color::white(0.6);
+            p.fill(track, Corner::Capsule, Color::black(0.1));
+            p.stroke(track, Corner::Capsule, 1.0, edge.fade(1.0 - t));
+            p.fill(track, Corner::Capsule, on_c.fade(t));
+            let knob = Rect::from_center_size(thumb.center(), thumb.size() + crate::geometry::Vec2::splat(if r.hovered || r.held { 2.0 } else { 0.0 }));
+            p.fill(knob, Corner::Capsule, Color::hex(0xcfcfcf).lerp(Color::BLACK, t));
+        } else {
+            p.fill(track, Corner::Capsule, off);
+            p.fill(track, Corner::Capsule, on_c.fade(t));
+            p.glass(&glass);
+        }
         ui.focus_ring(id, track, Corner::Capsule);
         r
     }

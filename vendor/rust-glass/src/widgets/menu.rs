@@ -6,7 +6,7 @@ use crate::color::Color;
 use crate::context::{Context, Cursor, Response, Sense};
 use crate::geometry::{Rect, Vec2, vec2};
 use crate::icon::Icon;
-use crate::material::{Corner, Glass};
+use crate::material::Glass;
 use crate::text::{TextStyle, Weight};
 use crate::ui::{Ui, Widget};
 use crate::widgets::popup::{popup, popup_presence, popup_progress};
@@ -52,7 +52,8 @@ impl<'a> MenuItem<'a> {
 impl Widget for MenuItem<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let w = ui.available_width();
-        let mut r = ui.allocate_response(vec2(w, 36.0), Sense::Click);
+        let fluent = ui.ctx.theme.fluent;
+        let mut r = ui.allocate_response(vec2(w, if fluent { 32.0 } else { 36.0 }), Sense::Click);
         ui.ctx.focusable(r.id);
         if let Some(n) = ui.access(r.id, Role::MenuItem, r.rect) {
             n.label(self.label);
@@ -70,7 +71,7 @@ impl Widget for MenuItem<'_> {
             r.clicked = true;
         }
         let h = ui.ctx.animate_bool(r.id, r.hovered, Tuning::SNAP);
-        let st = TextStyle::new(ui.ctx.theme.body_size).weight(Weight::Medium);
+        let st = TextStyle::new(ui.ctx.theme.body_size).weight(if fluent { Weight::Regular } else { Weight::Medium });
         let l = ui.layout_text(self.label, &st);
         let s = ui.layout_text(self.shortcut, &TextStyle::new(ui.ctx.theme.caption_size));
         let c = if self.destructive { Color::RED } else { ui.surface.text_color() };
@@ -79,7 +80,8 @@ impl Widget for MenuItem<'_> {
             ui.ctx.cursor = Cursor::Pointer;
         }
         let mut p = ui.painter();
-        p.fill(r.rect, 14.0, fill.fade(h));
+        let corner = if fluent { 4.0 } else { 14.0 };
+        p.fill(r.rect, corner, fill.fade(h));
         let cy = r.rect.center().y;
         let mut x = r.rect.min.x + 12.0;
         if let Some(i) = self.icon {
@@ -93,7 +95,7 @@ impl Widget for MenuItem<'_> {
             rx -= 24.0;
         }
         p.text(vec2(rx - s.size.x, cy - s.size.y * 0.5), &s, sec);
-        ui.focus_ring(r.id, r.rect, 14.0);
+        ui.focus_ring(r.id, r.rect, corner);
         r
     }
 }
@@ -139,7 +141,7 @@ impl<'a> MenuButton<'a> {
     /// Close the menu with [`Context::set_popup`](crate::Context::set_popup)
     /// on the returned id when an item is clicked.
     pub fn show(self, ui: &mut Ui, f: impl FnOnce(&mut Ui)) -> Response {
-        let st = TextStyle::new(ui.ctx.theme.body_size).weight(Weight::Semibold);
+        let st = TextStyle::new(ui.ctx.theme.body_size).weight(if ui.ctx.theme.fluent { Weight::Regular } else { Weight::Semibold });
         let l = ui.layout_text(self.label, &st);
         let h = ui.ctx.theme.control_height;
         let has_text = !self.label.is_empty();
@@ -162,13 +164,21 @@ impl<'a> MenuButton<'a> {
         }
         let t = popup_progress(ui.ctx, r.id);
         let gel = PressEffect::update(ui.ctx, &r, 1.0);
-        let fade = 1.0 - popup_presence(t);
+        let corner = ui.ctx.theme.control_corner();
+        let fluent = ui.ctx.theme.fluent;
+        // A menu of Windows opens over its button, which stays where it is.
+        let fade = if fluent { 1.0 } else { 1.0 - popup_presence(t) };
         let mut s = ui.surface;
-        if ui.surface.is_glass() {
+        if fluent {
+            s = crate::theme::Surface::Glass { dark: 1.0 };
+            let mut p = ui.painter();
+            p.fill(r.rect, corner, Color::white(0.06 + 0.025 * gel.hover));
+            p.stroke(r.rect, corner, 1.0, Color::white(0.08));
+        } else if ui.surface.is_glass() {
             let c = s.fill_color();
-            ui.painter().fill(gel.rect, Corner::Capsule, c.fade(fade * (1.0 + 0.5 * gel.hover)));
+            ui.painter().fill(gel.rect, corner, c.fade(fade * (1.0 + 0.5 * gel.hover)));
         } else {
-            let mut g = Glass::new(gel.rect, Corner::Capsule, ui.ctx.theme.regular);
+            let mut g = Glass::new(gel.rect, corner, ui.ctx.theme.regular);
             s = ui.ctx.prepare_glass(r.id, &mut g, true).surface();
             gel.apply(&mut g);
             g.presence = fade;
@@ -193,9 +203,10 @@ impl<'a> MenuButton<'a> {
             p.text_centered(Rect::from_center_size(vec2(x + l.size.x * k * 0.5, cy), l.size), &l, c, k);
         }
         if self.chevron {
-            p.icon(vec2(gel.rect.max.x - 18.0, cy), 15.0, Icon::ChevronsUpDown, sec);
+            let i = if fluent { Icon::ChevronDown } else { Icon::ChevronsUpDown };
+            p.icon(vec2(gel.rect.max.x - 18.0, cy), 15.0, i, sec);
         }
-        ui.focus_ring(r.id, gel.rect, Corner::Capsule);
+        ui.focus_ring(r.id, gel.rect, corner);
         let anchor = gel.rect;
         let width = self.width.max(anchor.width());
         popup(ui.ctx, r.id, anchor, width, f);
@@ -244,6 +255,9 @@ impl<'a> ComboBox<'a> {
                     }
                 };
                 if let Some(height) = max_height {
+                    // Rows are lower there, and a short list leaves no empty space.
+                    let rows = self.options.len() as f32 * 34.0;
+                    let height = if ui.ctx.theme.fluent { height.min(rows) } else { height };
                     ScrollArea::new()
                         .id("combo-options")
                         .height(height)

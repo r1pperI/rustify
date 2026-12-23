@@ -30,7 +30,8 @@ pub(crate) fn show_toasts(ctx: &mut Context) {
     }
     let layer = ctx.layer(Id::new("toasts"), Order::Toast);
     let now = ctx.time;
-    let mut y = 24.0;
+    // The title bar of Windows has controls that a message would cover.
+    let mut y = if ctx.theme.fluent { 60.0 } else { 24.0 };
     let n = list.len();
     let mut shapes = Vec::new();
     let mut faces = Vec::new();

@@ -452,6 +452,7 @@ impl Context {
         self.paint.glass_tint = self.theme.glass_tint;
         self.paint.reduce_transparency = self.theme.reduce_transparency;
         self.paint.flat = self.theme.flat;
+        self.paint.fluent = self.theme.fluent && self.theme.flat.is_some();
         self.paint.increase_contrast = self.theme.increase_contrast;
         self.text.begin_frame(ppp, time);
 
