@@ -390,7 +390,10 @@ impl Widget for TextEdit<'_> {
             hist.known = Some(self.text.clone());
         }
         hist.caret = e.cursor;
-        ui.ctx.set(id.with("undo"), hist);
+        // A secret leaves no copies behind.
+        if !self.password {
+            ui.ctx.set(id.with("undo"), hist);
+        }
 
         let f = ui.ctx.animate_bool(id.with("f"), r.focused, Tuning::SMOOTH);
         let hov = ui.ctx.animate_bool(id.with("h"), r.hovered, Tuning::SNAP);

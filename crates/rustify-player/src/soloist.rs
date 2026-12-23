@@ -294,6 +294,10 @@ impl Service {
         let Some(config) = &self.config else { return Err(SoloistStatus::Off) };
         let Some(program) = &config.program else { return Err(SoloistStatus::NoProgram) };
         if !soloist::has_key() {
+            // The listener removed it, so Soloist's copy goes too.
+            if let Ok(data) = soloist::data_dir(program) {
+                let _ = std::fs::remove_file(data.join("credentials").join("api_key"));
+            }
             return Err(SoloistStatus::NoKey);
         }
         self.set(|i| *i = SoloistInfo { status: SoloistStatus::Starting, ..Default::default() });

@@ -17,6 +17,7 @@ pub enum Event {
     History(Option<Vec<RecentItem>>),
     Changed(Result<Option<String>, &'static str>),
     Picked(Option<String>),
+    PickedSoloist(Option<String>),
     Scanned(bool),
     Cache(Option<u64>),
     ArtistYear(String, Option<u32>),
@@ -279,6 +280,10 @@ impl Jobs {
     pub fn pick_folder(&self) {
         let j = self.clone();
         tokio::task::spawn_blocking(move || j.send(Event::Picked(native::pick_folder())));
+    }
+    pub fn pick_soloist(&self) {
+        let j = self.clone();
+        tokio::task::spawn_blocking(move || j.send(Event::PickedSoloist(native::pick_file())));
     }
     pub fn cache(&self, clear: bool) {
         let j = self.clone();

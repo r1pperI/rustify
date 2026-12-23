@@ -25,19 +25,6 @@ pub fn localized_format(label: &str) -> String {
         None => base.to_owned(),
     }
 }
-pub fn stream_badge(format_label: &str) -> Option<&'static str> {
-    if format_label.starts_with("FLAC ") {
-        Some(tr("Lossless"))
-    } else if format_label.starts_with("Ogg Vorbis 320") {
-        Some(tr("320 kbps"))
-    } else if format_label.starts_with("Ogg Vorbis 160") {
-        Some(tr("160 kbps"))
-    } else if format_label.starts_with("Ogg Vorbis 96") {
-        Some(tr("96 kbps"))
-    } else {
-        None
-    }
-}
 fn canvas_retry_delay(failures: u32) -> f64 {
     CANVAS_RETRY_DELAYS[(failures.saturating_sub(1) as usize).min(CANVAS_RETRY_DELAYS.len() - 1)]
 }

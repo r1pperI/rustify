@@ -133,6 +133,17 @@ pub fn pick_folder() -> Option<String> {
 
 #[cfg(windows)]
 pub fn pick_image() -> Option<String> {
+    pick_file()
+}
+
+/// Only Windows has a Soloist to choose.
+#[cfg(not(windows))]
+pub fn pick_file() -> Option<String> {
+    None
+}
+
+#[cfg(windows)]
+pub fn pick_file() -> Option<String> {
     std::thread::spawn(|| unsafe {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok().ok()?;
         let _apt = Apartment;

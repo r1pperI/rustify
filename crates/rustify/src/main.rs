@@ -35,6 +35,7 @@ mod session;
 mod setup;
 mod shell;
 mod skin;
+mod soloist;
 #[cfg(test)]
 mod smoke;
 mod spotify;

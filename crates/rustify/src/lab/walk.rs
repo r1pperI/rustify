@@ -305,7 +305,7 @@ async fn every_size() {
     }
 }
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
+#[ignore = "Mix is hidden: Soloist has none"]
 async fn songs_are_mixed() {
     for (skin, size, tag) in [(Skin::Spotify, NORMAL, "sp"), (Skin::Glass, NORMAL, "glass"), (Skin::Spotify, SMALL, "sp-small"), (Skin::Glass, SMALL, "glass-small")] {
         let mut w = Walk::playing(size).await;
@@ -363,7 +363,7 @@ async fn songs_are_mixed() {
 }
 /// The whole way: a list with Mix on, the tempos, the plan, and the player that follows it.
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
+#[ignore = "Mix is hidden: Soloist has none"]
 async fn a_mix_plays_through() {
     let mut w = Walk::new(NORMAL).await;
     let route = list("m_road");
@@ -1162,7 +1162,7 @@ async fn player_bar_columns() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
+#[ignore = "the equalizer is hidden: Soloist has none"]
 async fn equalizer() {
     let band = |w: &Walk, hz: u32| w.node(&format!("{hz} Hz equalizer")).expect("a band").rect;
     let mut w = Walk::new(NORMAL).await;
@@ -1275,7 +1275,7 @@ async fn equalizer() {
 }
 /// The smallest window, and the narrowest card with everything it can hold.
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
+#[ignore = "the equalizer is hidden: Soloist has none"]
 async fn equalizer_in_small_windows() {
     let mut w = Walk::new(SMALL).await;
     play_sound(&mut w, "harbor").await;
@@ -1377,6 +1377,36 @@ async fn zoom_in_settings() {
 }
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
+async fn soloist_is_set_up() {
+    for (size, tag, language) in [(SMALL, "small", Language::Russian), (NORMAL, "normal", Language::English)] {
+        let mut w = Walk::new(size).await;
+        i18n::set(language);
+        w.go(Route::home()).await;
+        let asks = |w: &Walk| w.node(tr("Choose…")).is_some();
+        assert!(!asks(&w), "nothing to say before the player has looked");
+        w.desk().start_soloist(false);
+        w.wait().await;
+        assert!(asks(&w));
+        w.save(&format!("a0-{tag}-soloist-program"));
+        // Any file will do, it is not started without a key.
+        let program = std::env::current_exe().ok();
+        w.desk().player.send(PlayerCommand::SetSoloist { program, restart: false });
+        w.wait().await;
+        w.click(tr("Paste the key"));
+        w.events(&[E::Text("not a key".into())]);
+        w.save(&format!("a1-{tag}-soloist-key"));
+        assert!(w.host.ctx.access_nodes().iter().all(|n| !n.label.contains("not a key") && !format!("{n:?}").contains("not a key")));
+        w.click(tr("Save"));
+        w.wait().await;
+        w.save(&format!("a2-{tag}-soloist-wrong-key"));
+        assert!(!rustify_core::soloist::has_key());
+        w.go(Route::Settings).await;
+        w.save(&format!("a3-{tag}-soloist-settings"));
+    }
+    i18n::set(Language::English);
+}
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
 async fn settings_at_every_size() {
     const CLOSE: &str = "Close button should minimize the Rustify window";
     for (size, tag) in [(SMALL, "small"), (NORMAL, "normal"), (WIDE, "wide"), ((2560, 1400), "huge")] {
@@ -1410,8 +1440,6 @@ async fn settings_at_every_size() {
     w.wait().await;
     assert_ne!(w.desk().extra.close_behavior, before);
     w.save("93-window-switched");
-    w.scroll_to("Check for updates", 500.).await;
-    w.save("94-shortcuts");
 }
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs RUSTIFY_FIXTURE and a GPU"]

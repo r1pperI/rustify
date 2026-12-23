@@ -742,6 +742,9 @@ impl Desk {
         if let Some(h) = h.filter(|h| !h.chips.is_empty()) {
             self.v.chips = h.chips.clone();
         }
+        if self.soloist_needed() {
+            self.soloist_setup(ui);
+        }
         ui.spacing = 0.;
         let mut chips: Vec<_> = self.v.chips.iter().map(|c| (c.id.clone(), tr(&c.label).to_string())).collect();
         if !chips.iter().any(|c| c.0.is_empty()) {

@@ -582,6 +582,7 @@ pub type Pages = HashMap<Route, Arc<Page>>;
 #[derive(Default)]
 pub struct View {
     pub eq: equalizer::Editor,
+    pub soloist: soloist::Form,
     pub plan: String,
     pub market: String,
     pub edit_when_ready: Option<String>,
@@ -828,7 +829,17 @@ pub enum SleepTimer {
 }
 
 pub fn friendly(e: &str) -> &'static str {
-    if e.contains("http status 429") {
+    if e.contains("Soloist is not set up") {
+        tr("Set up Spotify Soloist in Settings first.")
+    } else if e.contains("Soloist is not paired") {
+        tr("Choose Rustify once in Spotify on your phone. Settings show how.")
+    } else if e.contains("Soloist expired") {
+        tr("This version of Soloist has expired. Download a new one from Settings.")
+    } else if e.contains("Soloist does not") {
+        tr("Soloist doesn’t respond. Look at its status in Settings.")
+    } else if e.starts_with("Soloist: ") {
+        tr("Soloist couldn’t play this. It may be unavailable in your region or on your account.")
+    } else if e.contains("http status 429") {
         tr("Spotify rate limit reached. Wait a minute and try again.")
     } else if e.contains("http status 403") {
         tr("This track can’t be played on your account. It may be restricted by explicit-content settings, unavailable in your region, or require Premium.")

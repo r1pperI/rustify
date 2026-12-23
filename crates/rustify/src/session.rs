@@ -239,7 +239,9 @@ impl Desk {
         let audio = player.snapshot();
         player.set_volume(prefs.volume);
         player.send(PlayerCommand::SkipDjSpeech(extra.skip_dj_speech));
-        player.equalizer().configure(extra.eq_config());
+        if equalizer::SHOWN {
+            player.equalizer().configure(extra.eq_config());
+        }
         player.send(PlayerCommand::SetOutput(extra.output.clone()));
         player.set_auto_advance(prefs.auto_advance);
         player.set_blocked_artists(extra.blocked_artists.clone());
@@ -300,6 +302,10 @@ impl Desk {
             lab: Default::default(),
         };
         d.v.connect = d.connect.snapshot();
+        // A test must not start the real one.
+        if !cfg!(test) {
+            d.start_soloist(false);
+        }
         if language_first || discord_migrated || new_id || search_history_migrated {
             d.save();
         }
@@ -1798,7 +1804,8 @@ impl Desk {
                 }
                 Event::Changed(result) => self.finish_change(ctx, result),
                 Event::Picked(Some(path)) => self.add_folder(path),
-                Event::Picked(None) => (),
+                Event::Picked(None) | Event::PickedSoloist(None) => (),
+                Event::PickedSoloist(Some(path)) => self.soloist_picked(path),
                 Event::Scanned(ok) => {
                     self.v.scanning = false;
                     if std::mem::take(&mut self.v.rescan) {
@@ -1816,7 +1823,7 @@ impl Desk {
                 Event::Cache(b) => {
                     self.v.cache_bytes = b;
                     if b.is_none() {
-                        ctx.toast(Some(Icon::Warning), tr("Couldn’t access the audio cache"))
+                        ctx.toast(Some(Icon::Warning), tr("Couldn’t read the cover cache"))
                     }
                 }
                 Event::ArtistYear(uri, year) => {

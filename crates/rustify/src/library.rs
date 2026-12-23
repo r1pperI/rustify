@@ -1003,6 +1003,8 @@ impl Desk {
         ) {
             self.popup(ui.ctx, Menu::Logout)
         }
+        ui.space(14.);
+        self.soloist_setup(ui);
         group(ui, tr("Playback"));
         let a = self.setting(ui, tr("Volume"));
         self.volume(ui, a);
@@ -1012,32 +1014,14 @@ impl Desk {
             self.jobs.outputs()
         }
         let format = &self.audio.format_label;
-        let badge = playback::stream_badge(format).filter(|_| self.audio.now_playing.is_some());
-        let display_format = playback::localized_format(format);
-        let a = row(ui, 28.);
-        if let Some(badge) = badge {
-            let line = tf("Currently playing: {format}", &[("format", &display_format)]);
-            let text_w = ui.ctx.measure(&line, 14., Weight::Regular).x;
-            text(
-                ui,
-                rect(a.left(), a.top(), (text_w + 2.).min(a.width()), a.height()),
-                &line,
-                14.,
-                Weight::Regular,
-                MUTED,
-            );
-            let badge_w = ui.ctx.measure(badge, 11.5, Weight::Semibold).x + 22.;
-            let bx = (a.left() + text_w + 10.).min((a.right() - badge_w).max(a.left()));
-            let b = rect(bx, a.center().y - 11., badge_w, 22.);
-            ui.painter().fill(b, Corner::Capsule, Color::hex(0x3b82f6));
-            center(ui, b, badge, 11.5, Weight::Semibold, WHITE);
+        if self.audio.now_playing.is_some() && !format.is_empty() && !self.audio.audio_loading {
+            para(ui, &tf("Currently playing: {format}", &[("format", &playback::localized_format(format))]));
         } else {
-            para(
-                ui,
-                tr("Spotify Soloist picks the best quality your account allows."),
-            );
+            para(ui, tr("Spotify Soloist picks the best quality your account allows."));
         }
-        self.equalizer(ui);
+        if equalizer::SHOWN {
+            self.equalizer(ui);
+        }
         let enabled = ui.enabled;
         if self.audio.context_uri == rustify_core::dj::URI {
             para(ui, tr("DJ controls the order of this set. Your playback settings return when you play something else."));
@@ -1427,7 +1411,7 @@ impl Desk {
             self.startup = None;
         }
     }
-    fn setting(&self, ui: &mut Ui, label: &str) -> Rect {
+    pub fn setting(&self, ui: &mut Ui, label: &str) -> Rect {
         // Three choices next to each other need the lower limit. The label wraps then.
         let size = (ui.available_width() * 0.47).clamp(190., 266.);
         self.setting_with(ui, label, size)

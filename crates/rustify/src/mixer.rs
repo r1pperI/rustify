@@ -85,9 +85,12 @@ pub fn key_chip(ui: &mut Ui, a: Rect, t: &Tempo) {
     ui.painter().text(b.center() - l.size * 0.5, &l, Color::BLACK)
 }
 
+/// Hidden: Soloist plays one song after the other and cannot blend two.
+pub const SHOWN: bool = false;
+
 impl Desk {
     pub fn mixes(&self, list: &str) -> bool {
-        self.extra.mixes.get(list).is_some_and(|m| m.on)
+        SHOWN && self.extra.mixes.get(list).is_some_and(|m| m.on)
     }
     pub fn toggle_mix(&mut self, list: &str) {
         self.extra.mixes.entry(list.into()).or_default().on ^= true;
@@ -201,6 +204,9 @@ impl Desk {
     pub fn mix_tools(&mut self, ui: &mut Ui, l: &PlaylistPage, own: bool) {
         let on = self.mixes(&l.uri);
         if !css::spotify() {
+            if !SHOWN {
+                return;
+            }
             let a = self.v.head_actions;
             let w = ui.ctx.measure(tr("Mix"), 14., Weight::Semibold).x + 51.;
             if pill(ui, "mix", sub(a, a.width() - w, 1., w, 36.), tr("Mix"), Some(Icon::Sliders), on) {
@@ -208,9 +214,12 @@ impl Desk {
             }
             return;
         }
+        if !SHOWN && !own {
+            return;
+        }
         let a = row(ui, 32.);
         let mut x = 0.;
-        for (n, (i, label, shown)) in [(Icon::Plus, tr("Add"), own), (Icon::Sliders, tr("Mix"), true), (Icon::Pencil, tr("Name & details"), own)].into_iter().enumerate() {
+        for (n, (i, label, shown)) in [(Icon::Plus, tr("Add"), own), (Icon::Sliders, tr("Mix"), SHOWN), (Icon::Pencil, tr("Name & details"), own)].into_iter().enumerate() {
             if !shown {
                 continue;
             }

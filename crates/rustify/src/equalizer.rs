@@ -7,6 +7,9 @@ const DETAIL: [usize; 6] = [0, 2, 4, 6, 9, 10];
 /// Accepts the numeric effect index written by current builds, effect names,
 /// and the legacy boolean `eq_underwater`/`underwater` field where `true`
 /// meant the old wavy underwater effect.
+/// Hidden: Soloist plays Spotify's music itself and lets nobody change its sound or see its
+/// samples, so there is neither an equalizer nor effects or a spectrum for it.
+pub const SHOWN: bool = false;
 pub(crate) fn deserialize_effect_index<'de, D>(deserializer: D) -> Result<u8, D::Error>
 where
     D: serde::Deserializer<'de>,

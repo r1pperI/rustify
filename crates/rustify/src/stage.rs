@@ -184,7 +184,9 @@ impl Desk {
         if let Some(output) = change {
             self.extra.switch_eq_output(output);
             self.v.eq = Default::default();
-            self.player.equalizer().configure(self.extra.eq_config());
+            if equalizer::SHOWN {
+                self.player.equalizer().configure(self.extra.eq_config());
+            }
             self.player
                 .send(PlayerCommand::SetOutput(self.extra.output.clone()));
             self.save();
