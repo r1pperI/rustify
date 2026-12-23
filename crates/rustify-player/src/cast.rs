@@ -1141,6 +1141,8 @@ mod tests {
         rig.until("the pause", |s| s.paused);
         rig.player.toggle_pause();
         rig.plays("a");
+        // The player shows the song as soon as it has sent the seek, which arrives a moment later.
+        rig.until("the seek", |_| rig.count("seek at") > 0);
         assert_eq!((rig.count("activate"), rig.count("play a"), rig.count("seek at")), (2, 2, 1));
     }
 
