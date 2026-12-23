@@ -281,15 +281,21 @@ impl ArtworkQuality {
         }
     }
 }
-/// The two versions of the interface.
+/// The versions of the interface.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Skin {
     #[default]
     Glass,
     Spotify,
+    /// The shapes and colors of Windows 11.
+    Windows,
 }
 impl Skin {
-    pub const ALL: [(Self, &'static str); 2] = [(Self::Spotify, "Spotify"), (Self::Glass, "Liquid Glass")];
+    /// Those this system offers, the one that fits it best first.
+    #[cfg(windows)]
+    pub const ALL: &[(Self, &'static str)] = &[(Self::Windows, "Windows 11"), (Self::Spotify, "Spotify"), (Self::Glass, "Liquid Glass")];
+    #[cfg(not(windows))]
+    pub const ALL: &[(Self, &'static str)] = &[(Self::Spotify, "Spotify"), (Self::Glass, "Liquid Glass")];
 }
 /// How the line that is being sung lights up.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -446,6 +452,8 @@ pub fn playlist_sort_order(tracks: &[Track], setting: PlaylistSortSetting) -> Ve
 pub struct Extras {
     /// Version of the interface. `None` until the listener has chosen one.
     pub skin: Option<Skin>,
+    /// Whether the look of Windows 11 was there to choose from when `skin` was chosen.
+    pub windows_look: bool,
     pub last_volume: Option<f32>,
     pub history: Vec<String>,
     pub discord: bool,
@@ -552,6 +560,17 @@ impl Extras {
     /// Rich Presence is on by default now that Rustify ships a built-in Discord
     /// application. Existing configs predate the marker and migrate once;
     /// turning the toggle off afterwards is preserved.
+    /// Glass used to be the look of Rustify on Windows. Whoever has it gets the one of Windows 11,
+    /// once, and may go back. Returns whether there is something to save.
+    pub fn move_to_windows_look(&mut self) -> bool {
+        if !cfg!(windows) || std::mem::replace(&mut self.windows_look, true) {
+            return false;
+        }
+        if self.skin == Some(Skin::Glass) {
+            self.skin = Some(Skin::Windows)
+        }
+        true
+    }
     pub fn migrate_discord_default(&mut self) -> bool {
         if self.discord_migrated {
             return false;

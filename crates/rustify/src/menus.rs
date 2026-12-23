@@ -1678,15 +1678,15 @@ fn sign_out_dialog(
             let red = Color::hex(0xff485c);
             {
                 let mut p = ui.painter();
-                p.shadow(body, Corner::Capsule, 15., red.fade(0.2 + 0.12 * hover));
+                p.shadow(body, button_corner(), 15., red.fade(0.2 + 0.12 * hover));
                 p.gradient(
                     body,
-                    Corner::Capsule,
+                    button_corner(),
                     Color::hex(0xf74458).lerp(Color::hex(0xff5869), hover),
                     Color::hex(0xcc1d3d).lerp(Color::hex(0xe82948), hover),
                     vec2(0.12, 1.),
                 );
-                p.stroke(body, Corner::Capsule, 1., Color::white(0.22));
+                p.stroke(body, button_corner(), 1., Color::white(0.22));
             }
             center(ui, body, tr("Sign out"), 17., Weight::Bold, Color::WHITE);
             if dismiss || cancelled {

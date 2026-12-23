@@ -252,21 +252,25 @@ impl Desk {
         if !speaking {
             self.progress(ui, sub(a, (w - mid) * 0.5, 45., mid, 32.));
         }
-        // The volume is always there. What else has no room is in the menu.
-        let room = (w - mid) * 0.5 - 18.;
+        self.bar_tools(ui, a, 23., (w - mid) * 0.5 - 18.)
+    }
+    /// Volume, panels and the menu at the end of the player bar, `y` below its top. The volume is
+    /// always there. What else has no `room` is in the menu.
+    pub fn bar_tools(&mut self, ui: &mut Ui, a: Rect, y: f32, room: f32) {
+        let w = a.width();
         let wide = if room >= 338. { 128. } else { 94. };
         let icons = ((room - 40. - wide) / 34.).max(0.) as usize;
         let mut x = w - 44.;
-        self.more_button(ui, sub(a, x, 23., 34., 34.), icons >= 2);
+        self.more_button(ui, sub(a, x, y, 34., 34.), icons >= 2);
         x -= 34.;
         if icons >= 3 {
-            if icon(ui, "full-screen", sub(a, x, 23., 34., 34.), Icon::ArrowsOut, tr("Full screen"), false) {
+            if icon(ui, "full-screen", sub(a, x, y, 34., 34.), Icon::ArrowsOut, tr("Full screen"), false) {
                 self.full_screen()
             }
             x -= 34.;
         }
         x -= wide - 28.;
-        self.volume(ui, sub(a, x, 23., wide, 34.));
+        self.volume(ui, sub(a, x, y, wide, 34.));
         for (least, i, label, pane) in [
             (4, Icon::Connect, "Devices", Pane::Connect),
             (2, Icon::MusicQueue, "Queue", Pane::Queue),
@@ -277,7 +281,7 @@ impl Desk {
                 continue;
             }
             x -= 34.;
-            if icon(ui, label, sub(a, x, 23., 34., 34.), i, tr(label), self.v.pane == pane) {
+            if icon(ui, label, sub(a, x, y, 34., 34.), i, tr(label), self.v.pane == pane) {
                 self.flip(pane)
             }
         }

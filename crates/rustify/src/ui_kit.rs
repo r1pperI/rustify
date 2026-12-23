@@ -56,6 +56,7 @@ impl Look {
     pub fn of(skin: Skin) -> Self {
         match skin {
             Skin::Glass => Self::default(),
+            Skin::Windows => Self { radius: 8., gap: 4., side: 304., card: 160., space: 24., ..Self::default() },
             Skin::Spotify => Self { radius: 8., gap: 8., side: 320., row: 56., card: 172., space: 24., ..Self::default() },
         }
     }
@@ -63,7 +64,8 @@ impl Look {
         ctx.theme.thick.blur = self.blur;
         ctx.theme.regular.blur = self.blur * 0.75;
         ctx.theme.glass_tint = self.tint;
-        ctx.theme.flat = css::spotify().then_some(Color::hex(0x282828));
+        ctx.theme.flat = css::flat().then_some(Color::hex(if css::fluent() { 0x2c2c2c } else { 0x282828 }));
+        ctx.theme.fluent = css::fluent();
     }
 }
 pub fn glow(ctx: &mut Context) -> ImageId {
@@ -121,13 +123,7 @@ pub fn welcome_header(ui: &mut Ui, title: &str, subtitle: &str, t: f32, busy: bo
             33
         }));
     }
-    let mark = Id::new("logo");
-    let logo = ui.ctx.try_get::<ImageId>(mark).unwrap_or_else(|| {
-        let picture = chrome::logo();
-        let id = ui.ctx.add_image(picture.width(), picture.height(), picture.into_raw());
-        ui.ctx.set(mark, id);
-        id
-    });
+    let logo = logo(ui.ctx);
     let mut p = ui.painter();
     for i in -19i32..=19 {
         let n = i.abs() as f32;
@@ -158,8 +154,8 @@ pub fn welcome_header(ui: &mut Ui, title: &str, subtitle: &str, t: f32, busy: bo
         p.gradient(
             bar,
             Corner::Capsule,
-            Color::hex(0xff8a9b).fade(alpha),
-            Color::hex(0xff1032).fade(alpha),
+            Color::hex(0xffa06e).fade(alpha),
+            Color::hex(0xff590d).fade(alpha),
             vec2(0.2, 1.),
         );
     }
@@ -595,6 +591,14 @@ pub fn press(ui: &mut Ui, r: &Response) -> f32 {
     ui.ctx
         .animate_bool(r.id.with("down"), r.held, Tuning::PRESS)
 }
+/// Corners of a button: round ends, or the small corners of Windows 11.
+pub fn button_corner() -> Corner {
+    if css::fluent() { Corner::Circular(4.) } else { Corner::Capsule }
+}
+/// Weight of names in lists and of words on buttons. Windows keeps them light.
+pub fn label_weight() -> Weight {
+    if css::fluent() { Weight::Regular } else { Weight::Semibold }
+}
 pub fn surface(ui: &mut Ui, a: Rect, r: f32, t: f32) {
     let theme = css::active();
     let op = theme.surface_opacity.unwrap_or(1.0);
@@ -635,7 +639,7 @@ pub fn icon(ui: &mut Ui, key: impl Hash, a: Rect, i: Icon, label: &str, on: bool
             let dot = Rect::from_center_size(vec2(a.center().x, a.bottom() - 2.), vec2(4., 4.));
             p.fill(dot, Corner::Capsule, acc.fade(t))
         }
-    } else if mode {
+    } else if mode && !css::fluent() {
         p.gradient(
             b,
             Corner::Capsule,
@@ -645,7 +649,7 @@ pub fn icon(ui: &mut Ui, key: impl Hash, a: Rect, i: Icon, label: &str, on: bool
         );
         p.stroke(b, Corner::Capsule, 1., acc.fade(t * 0.26));
     } else if let Some(hbg) = theme.icon_hover_bg {
-        p.fill(b, Corner::Capsule, hbg.fade((h * 0.6 + t * 0.55).min(1.0)));
+        p.fill(b, button_corner(), hbg.fade((h * 0.6 + t * 0.55).min(1.0)));
     } else {
         p.fill(b, Corner::Capsule, Color::white(h * 0.115 + t * 0.065));
     }
@@ -681,7 +685,9 @@ pub fn play_in(ui: &mut Ui, key: impl Hash, a: Rect, on: bool, loading: bool, pl
     let (r, h) = hit(ui, key, a, if on { tr("Pause") } else { tr("Play") });
     let d = press(ui, &r);
     let t = ui.ctx.animate_bool(r.id.with("play"), on, Tuning::PRESS);
-    let b = a.expand(1.45 * h - 2.8 * d);
+    // Buttons of Windows change their color, not their size.
+    let fluent = css::fluent();
+    let b = if fluent { a } else { a.expand(1.45 * h - 2.8 * d) };
     let theme = css::active();
     let op = theme.button_opacity.unwrap_or(1.0);
     let top = theme
@@ -702,8 +708,12 @@ pub fn play_in(ui: &mut Ui, key: impl Hash, a: Rect, on: bool, loading: bool, pl
         .unwrap_or_else(ink_color)
         .fade(op);
     let (top, bottom, fg) = if plain && css::spotify() { (text_color(), text_color(), ink_color()) } else { (top, bottom, fg) };
+    let shade = |c: Color| if fluent { c.fade(1. - 0.1 * h - 0.1 * d) } else { c };
+    let (top, bottom) = (shade(top), shade(bottom));
     let mut p = ui.painter();
-    p.shadow(b, Corner::Capsule, 12., Color::black(0.28 * op));
+    if !fluent {
+        p.shadow(b, Corner::Capsule, 12., Color::black(0.28 * op));
+    }
     p.gradient(b, Corner::Capsule, top, bottom, vec2(0.25, 1.));
     if !loading {
         for (i, k) in [(Icon::Pause, t), (Icon::Play, 1. - t)] {
@@ -727,7 +737,7 @@ pub fn pill(ui: &mut Ui, key: impl Hash, a: Rect, s: &str, i: Option<Icon>, on: 
     let (r, h) = hit(ui, key, a, s);
     let d = press(ui, &r);
     let t = ui.ctx.animate_bool(r.id.with("sel"), on, Tuning::SNAP);
-    let b = a.shrink(1.7 * d - 0.7 * h);
+    let b = if css::fluent() { a } else { a.shrink(1.7 * d - 0.7 * h) };
     let theme = css::active();
     let op = theme.button_opacity.unwrap_or(1.0);
     let fg_normal = theme.button_color.unwrap_or_else(text_color);
@@ -762,17 +772,17 @@ pub fn pill(ui: &mut Ui, key: impl Hash, a: Rect, s: &str, i: Option<Icon>, on: 
     let mut p = ui.painter();
     p.gradient(
         b,
-        Corner::Capsule,
+        button_corner(),
         norm_top.lerp(act_top, t).fade(op),
         norm_bottom.lerp(act_bottom, t).fade(op),
         vec2(0.1, 1.),
     );
-    p.stroke(b, Corner::Capsule, 1., border);
+    p.stroke(b, button_corner(), 1., border);
     let mut label = b.shrink2(vec2(8., 0.));
     if let Some(i) = i {
         let width = ui
             .ctx
-            .measure(s, 14., Weight::Semibold)
+            .measure(s, 14., label_weight())
             .x
             .min(b.width() - 43.);
         ui.painter().icon(
@@ -783,13 +793,13 @@ pub fn pill(ui: &mut Ui, key: impl Hash, a: Rect, s: &str, i: Option<Icon>, on: 
         );
         label.min.x += 23.;
     }
-    center(ui, label, s, 14., Weight::Semibold, c);
+    center(ui, label, s, 14., label_weight(), c);
     r.clicked()
 }
 /// A button that is only an outline, as Spotify draws Follow.
 pub fn outline(ui: &mut Ui, key: impl Hash, a: Rect, s: &str) -> bool {
     let (r, h) = hit(ui, key, a, s);
-    ui.painter().stroke(a.expand(h), Corner::Capsule, 1., muted_color().lerp(text_color(), h));
+    ui.painter().stroke(a.expand(h), button_corner(), 1., muted_color().lerp(text_color(), h));
     center(ui, a, s, 14., Weight::Bold, WHITE);
     r.clicked()
 }
@@ -923,8 +933,13 @@ pub fn chip(ui: &mut Ui, key: impl Hash, a: Rect, s: &str, size: f32, on: bool) 
     let (r, h) = hit(ui, key, a, s);
     let d = press(ui, &r);
     let t = ui.ctx.animate_bool(r.id.with("sel"), on, Tuning::SNAP);
-    ui.painter().fill(a.shrink(d), Corner::Capsule, Color::white(0.09 + 0.07 * h).lerp(text_color(), t));
-    center(ui, a, s, size, Weight::Semibold, text_color().lerp(ink_color(), t));
+    if css::fluent() {
+        ui.painter().fill(a, button_corner(), Color::white(0.06 + 0.035 * h).lerp(accent_color(), t));
+        ui.painter().stroke(a, button_corner(), 1., Color::white(0.08 * (1. - t)));
+    } else {
+        ui.painter().fill(a.shrink(d), Corner::Capsule, Color::white(0.09 + 0.07 * h).lerp(text_color(), t));
+    }
+    center(ui, a, s, size, label_weight(), text_color().lerp(ink_color(), t));
     r.clicked()
 }
 
@@ -938,16 +953,26 @@ pub fn beside(ui: &mut Ui, id: Id, a: Rect, label: &str) {
 /// Corner radius of a square cover. Spotify prints labels into the corners of its own covers,
 /// so it has to stay small.
 pub fn cover_radius(width: f32) -> f32 {
-    if css::spotify() {
+    if css::flat() {
         return if width > 90. { 6. } else { 4. };
     }
     (width * 0.05).clamp(6., 20.)
+}
+/// The logo as a picture. It is loaded once.
+pub fn logo(ctx: &mut Context) -> ImageId {
+    let mark = Id::new("logo");
+    ctx.try_get::<ImageId>(mark).unwrap_or_else(|| {
+        let picture = chrome::logo();
+        let id = ctx.add_image(picture.width(), picture.height(), picture.into_raw());
+        ctx.set(mark, id);
+        id
+    })
 }
 /// Colors of a cover that is not there yet.
 fn placeholder(fallback: Icon) -> (u32, u32) {
     match fallback {
         Icon::Heart => (0x6439ed, 0xe7beff),
-        _ if css::spotify() => (0x333333, 0x282828),
+        _ if css::flat() => (0x333333, 0x282828),
         _ => (0x50496d, 0x211e32),
     }
 }
@@ -1178,7 +1203,7 @@ impl Art {
             }
         };
         // Nothing there is blurred, and one pixel stands in for the backdrop.
-        let backdrop = if css::spotify() { vec![0; 4] } else { backdrop };
+        let backdrop = if css::flat() { vec![0; 4] } else { backdrop };
         let size = bytes.len() + backdrop.len();
         self.failed.remove(&u);
         if let Some(e) = self.images.get_mut(&u) {
@@ -1479,7 +1504,7 @@ impl Desk {
         if shade > 0.001 {
             p.fill(a, corner, Color::black(shade));
         }
-        if !css::spotify() {
+        if !css::flat() {
             p.stroke(a, corner, 1., Color::white(0.12))
         }
     }
@@ -1527,7 +1552,7 @@ impl Desk {
                 WHITE.fade(alpha),
             );
         }
-        if !css::spotify() {
+        if !css::flat() {
             p.stroke(a, corner, 1., Color::white(0.12 * alpha));
         }
     }

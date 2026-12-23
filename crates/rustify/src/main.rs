@@ -10,6 +10,7 @@ mod css;
 mod debug_info;
 mod dj;
 mod equalizer;
+mod fluent;
 mod i18n;
 mod instance;
 #[cfg(feature = "lab")]
@@ -412,7 +413,7 @@ impl App for Rustify {
                 .map_or_else(|| zoom(self.stored_zoom), |d| zoom(d.extra.zoom))
     }
     fn decorations(&self) -> bool {
-        // Windows uses the custom traffic-light title strip; other desktops
+        // Windows uses the title bar of its own; other desktops
         // get their native window decorations for moving/closing the window.
         !cfg!(windows)
     }
@@ -590,6 +591,11 @@ impl App for Rustify {
                 chrome::controls(ctx, w)
             }
         }
+        // Programs of Windows keep the arrow over buttons and sliders.
+        use rust_glass::context::Cursor;
+        if css::fluent() && matches!(ctx.cursor, Cursor::Pointer | Cursor::Grab) {
+            ctx.cursor = Cursor::Default
+        }
         self.mini.finish_frame(ctx, drew_mini);
     }
     fn file_dropped(&mut self, _: &mut Context, p: &std::path::Path) {
@@ -658,7 +664,11 @@ fn run_app() -> Result<(), String> {
     let entered = rt.enter();
     let stored = std::fs::read(user_data::data_dir().join("interface.json"))
         .ok()
-        .and_then(|b| serde_json::from_slice::<model::Extras>(&b).ok());
+        .and_then(|b| serde_json::from_slice::<model::Extras>(&b).ok())
+        .map(|mut e| {
+            e.move_to_windows_look();
+            e
+        });
     let app = Rustify {
         #[cfg(windows)]
         start_minimized: startup == autostart::Mode::Minimized,

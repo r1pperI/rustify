@@ -465,7 +465,7 @@ impl Desk {
             RepeatMode::Context => (Icon::Repeat, tr("Repeating all")),
             RepeatMode::Track => (Icon::RepeatOne, tr("Repeating this song")),
         };
-        let flat = css::spotify();
+        let flat = css::flat();
         for (dx, i, label, on, shown) in [
             (-104f32, Icon::Shuffle, tr("Shuffle"), a.shuffle, !dj),
             (-54., Icon::Backward, tr("Previous"), false, true),
@@ -680,7 +680,8 @@ impl Desk {
         let w = a.width() - 44.;
         if let Some(at) = tabs.iter().position(|p| *p == pane) {
             let mut n = at;
-            let tab_labels = [tr("Queue tab"), tr("Lyrics tab"), tr("Details tab")];
+            // English is its own key, and there the word only tells these texts from the titles.
+            let tab_labels = ["Queue tab", "Lyrics tab", "Details tab"].map(|s| tr(s).trim_end_matches(" tab"));
             let natural: f32 = tab_labels.iter().map(|l| ui.ctx.measure(l, 12.8, Weight::Semibold).x + 36.).sum();
             let scale = (w / natural.max(1.)).min(1.);
             ui.in_rect("tabs", sub(a, 0., 1., w, 34.), |ui| {

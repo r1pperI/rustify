@@ -285,10 +285,10 @@ impl Desk {
         css::set_skin(self.extra.skin.unwrap_or_default());
         self.look.apply(ctx);
         css::apply_to_context(ctx, ACCENT);
-        if css::spotify() {
+        if css::flat() {
             let all = ctx.screen;
             ctx.background().fill(all, 0., css::active().bg_top.unwrap_or(Color::BLACK));
-            self.spotify_layout(ctx)
+            if css::fluent() { self.fluent_layout(ctx) } else { self.spotify_layout(ctx) }
         } else {
             self.backdrop(ctx, g);
             self.layout(ctx)
@@ -612,7 +612,7 @@ impl Desk {
         // Between the library and the page a cover flies over the glass, not under it.
         let over = self.v.cover_morph.as_ref().is_some_and(|m| [m.from, m.to].iter().any(|r| r.width() > 1. && r.left() < body.left() - GUTTER));
         region(ctx, "content", body, |ui| {
-            let clip = if css::spotify() { body.expand2(vec2(spotify::SIDE, 0.)) } else { body.expand(42.) };
+            let clip = if css::flat() { body.expand2(vec2(spotify::SIDE, 0.)) } else { body.expand(42.) };
             ui.clip = clip;
             if let Some((_, _, inn, _)) = slide {
                 if old_a > 0.001 {

@@ -20,6 +20,10 @@ impl App for Demo {
     fn update(&mut self, ctx: &mut Context, info: &FrameInfo) {
         self.0.tick(ctx);
         self.0.shell(ctx, self.1);
+        #[cfg(windows)]
+        if css::fluent() {
+            chrome::show_buttons(ctx)
+        }
         self.0.copy_debug_info(ctx, None, info);
     }
 }
@@ -415,8 +419,59 @@ impl App for Choice {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
 async fn spotify_version() {
+    every_page_of(Skin::Spotify, "sp").await
+}
+#[cfg(windows)]
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
+async fn windows_version() {
+    every_page_of(Skin::Windows, "win").await
+}
+/// Menus, fields and switches in the shapes of Windows, and the controls of its title bar.
+#[cfg(windows)]
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
+async fn windows_controls() {
     let mut w = Walk::playing(NORMAL).await;
-    w.app.0.set_skin(&mut w.host.ctx, Skin::Spotify);
+    w.app.0.set_skin(&mut w.host.ctx, Skin::Windows);
+    w.go(list("m_road")).await;
+    let row = w.top("Cabin 412");
+    w.right_press(row);
+    w.wait().await;
+    w.save("win-40-song-menu");
+    w.tap(Key::Escape);
+    w.click("Sort and view");
+    w.wait().await;
+    w.save("win-41-sort-menu");
+    w.tap(Key::Escape);
+    w.wait().await;
+    w.click("Settings");
+    w.wait().await;
+    assert!(w.desk().route == Route::Settings);
+    w.click("English");
+    w.wait().await;
+    w.save("win-42-choice");
+    w.tap(Key::Escape);
+    w.wait().await;
+    for n in 0..4 {
+        w.at(vec2(370., 420.));
+        w.events(&[E::Scroll(vec2(0., -560.))]);
+        w.wait().await;
+        w.save(&format!("win-43-settings-{n}"));
+    }
+    w.click("Back");
+    w.wait().await;
+    assert!(w.desk().route == list("m_road"));
+    w.key(Key::Char('f'), true, false);
+    w.wait().await;
+    w.save("win-44-search");
+    w.text("rain");
+    w.wait().await;
+    w.save("win-45-found");
+}
+async fn every_page_of(skin: Skin, tag: &str) {
+    let mut w = Walk::playing(NORMAL).await;
+    w.app.0.set_skin(&mut w.host.ctx, skin);
     for (name, route) in [
         ("01-home", Route::home()),
         ("02-playlist", list("m_road")),
@@ -436,7 +491,7 @@ async fn spotify_version() {
         ("20-settings", Route::Settings),
     ] {
         w.go(route).await;
-        w.save(&format!("sp-{name}"));
+        w.save(&format!("{tag}-{name}"));
         let mut ids = HashSet::new();
         let twice = w.host.ctx.access_nodes().iter().find(|n| !ids.insert(n.id)).map(|n| n.label.clone());
         assert!(twice.is_none(), "{name}: two widgets share the state of {twice:?}");
@@ -445,49 +500,59 @@ async fn spotify_version() {
     for (name, pane) in [("22-queue", Pane::Queue), ("23-lyrics", Pane::Lyrics), ("24-details", Pane::Details), ("25-devices", Pane::Connect), ("26-output", Pane::AudioOutput)] {
         w.desk().v.pane = pane;
         w.wait().await;
-        w.save(&format!("sp-{name}"));
+        w.save(&format!("{tag}-{name}"));
     }
     let nameless: Vec<_> = w.host.ctx.access_nodes().iter().filter(|n| n.role.clickable() && n.label.is_empty()).map(|n| n.rect).collect();
     assert!(nameless.is_empty(), "controls without a name at {nameless:?}");
-    // Opening a page closes the lyrics that lie over it.
+    // Opening a page closes the lyrics where they lie over it.
     w.desk().v.pane = Pane::Lyrics;
     w.go(Route::home()).await;
-    assert!(w.desk().v.pane == Pane::None);
+    assert_eq!(w.desk().v.pane == Pane::None, skin == Skin::Spotify);
+    w.desk().v.pane = Pane::None;
     // And back, with everything that belongs to the glass.
     w.app.0.set_skin(&mut w.host.ctx, Skin::Glass);
     w.wait().await;
     assert!(w.host.ctx.theme.flat.is_none() && w.desk().look == Look::default());
-    w.save("sp-29-back-to-glass");
+    w.save(&format!("{tag}-29-back-to-glass"));
 }
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
 async fn spotify_version_at_every_size() {
+    every_size_of(Skin::Spotify, "sp", [1, 2, 7, 14]).await
+}
+#[cfg(windows)]
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
+async fn windows_version_at_every_size() {
+    every_size_of(Skin::Windows, "win", [2, 4, 11, 19]).await
+}
+async fn every_size_of(skin: Skin, look: &str, rows: [usize; 4]) {
     let titles: HashSet<String> = fixture::all_tracks().into_iter().map(|t| t.title).collect();
-    for (size, tag, rows) in [(SMALL, "small", 1), ((1000, 640), "medium", 2), (WIDE, "wide", 7), ((2560, 1400), "huge", 14)] {
+    for (size, tag, rows) in [(SMALL, "small", rows[0]), ((1000, 640), "medium", rows[1]), (WIDE, "wide", rows[2]), ((2560, 1400), "huge", rows[3])] {
         let mut w = Walk::playing(size).await;
-        w.app.0.set_skin(&mut w.host.ctx, Skin::Spotify);
+        w.app.0.set_skin(&mut w.host.ctx, skin);
         w.wait().await;
-        w.save(&format!("sp-30-{tag}-home"));
+        w.save(&format!("{look}-30-{tag}-home"));
         w.go(list("m_rain")).await;
-        w.save(&format!("sp-31-{tag}-playlist"));
+        w.save(&format!("{look}-31-{tag}-playlist"));
         let seen = w.seen(&titles, f32::MAX);
         assert!(seen >= rows, "{tag}: {seen} tracks are in view, {rows} have to be");
         w.at(Vec2::ZERO);
         w.desk().v.pane = Pane::Details;
         w.wait().await;
-        w.save(&format!("sp-32-{tag}-now-playing"));
+        w.save(&format!("{look}-32-{tag}-now-playing"));
         w.desk().v.pane = Pane::Lyrics;
         w.wait().await;
-        w.save(&format!("sp-33-{tag}-lyrics"));
+        w.save(&format!("{look}-33-{tag}-lyrics"));
         w.desk().v.pane = Pane::None;
         w.go(Route::Settings).await;
-        w.save(&format!("sp-34-{tag}-settings"));
+        w.save(&format!("{look}-34-{tag}-settings"));
         w.desk().expand_player();
         w.wait().await;
-        w.save(&format!("sp-35-{tag}-stage"));
+        w.save(&format!("{look}-35-{tag}-stage"));
         w.tap(Key::Char('l'));
         w.wait().await;
-        w.save(&format!("sp-36-{tag}-stage-lyrics"));
+        w.save(&format!("{look}-36-{tag}-stage-lyrics"));
         let screen = w.host.ctx.screen;
         let outside: Vec<_> = w.host.ctx.access_nodes().iter().filter(|n| n.role.clickable() && !screen.expand(1.).contains(n.rect.max) && n.rect.top() < screen.bottom() && n.rect.right() > screen.right() + 1.).map(|n| n.label.clone()).collect();
         assert!(outside.is_empty(), "{tag}: {outside:?} are cut off");
@@ -1171,7 +1236,7 @@ async fn player_bar_columns() {
 async fn the_volume_is_there_at_every_size() {
     for size in [(760, 540), (900, 600), (1060, 700), (1200, 760), (1340, 844), (1904, 1026)] {
         let mut w = Walk::new(size).await;
-        for skin in [Skin::Glass, Skin::Spotify] {
+        for skin in [Skin::Glass, Skin::Spotify, Skin::Windows] {
             w.app.0.set_skin(&mut w.host.ctx, skin);
             for (pane, open) in [(Pane::None, "closed"), (Pane::Queue, "queue")] {
                 w.app.0.v.pane = pane;

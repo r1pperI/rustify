@@ -103,9 +103,9 @@ pub(super) fn update_primary(
                 .button_border
                 .unwrap_or_else(|| Color::white(0.18 * (1. - t)))
                 .fade(op);
-            p.shadow(body, Corner::Capsule, 15., glow);
-            p.gradient(body, Corner::Capsule, base, bottom, vec2(0.15, 1.));
-            p.stroke(body, Corner::Capsule, 1., border);
+            p.shadow(body, button_corner(), 15., glow);
+            p.gradient(body, button_corner(), base, bottom, vec2(0.15, 1.));
+            p.stroke(body, button_corner(), 1., border);
         }
         if t > 0.01 {
             let c = Color::white(t);
@@ -132,7 +132,7 @@ pub(super) fn update_primary(
         let alpha = ((0.6 - t) / 0.6).clamp(0., 1.);
         center(ui, body, label, 18., Weight::Bold, fg.fade(alpha));
     }
-    ui.focus_ring(id, r, Corner::Capsule);
+    ui.focus_ring(id, r, button_corner());
     response.clicked()
 }
 
@@ -178,15 +178,15 @@ pub(super) fn update_secondary(ui: &mut Ui, slot: Rect, label: &str) -> bool {
     let mut p = ui.painter();
     p.gradient(
         body,
-        Corner::Capsule,
+        button_corner(),
         top.fade(op),
         bottom.fade(op),
         vec2(0.15, 1.),
     );
-    p.stroke(body, Corner::Capsule, 1., border);
+    p.stroke(body, button_corner(), 1., border);
     drop(p);
     center(ui, body, label, 17., Weight::Bold, fg);
-    ui.focus_ring(id, slot, Corner::Capsule);
+    ui.focus_ring(id, slot, button_corner());
     response.clicked()
 }
 

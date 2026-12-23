@@ -214,6 +214,7 @@ impl Desk {
         if std::mem::take(&mut extra.no_sweep) {
             extra.lyric_mode = LyricMode::Line;
         }
+        let look_moved = extra.move_to_windows_look();
         let discord_migrated = extra.migrate_discord_default();
         let search_history_migrated = !extra.search_history_v2;
         if search_history_migrated {
@@ -306,7 +307,7 @@ impl Desk {
         if !cfg!(test) {
             d.start_soloist(false);
         }
-        if language_first || discord_migrated || new_id || search_history_migrated {
+        if language_first || look_moved || discord_migrated || new_id || search_history_migrated {
             d.save();
         }
         if !cfg!(test) {

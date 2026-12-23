@@ -180,11 +180,11 @@ impl Desk {
         let q = if whole { "" } else { self.library_filter() }.to_owned();
         self.sorted(whole as usize, &Route::library(), self.v.kind.filter(|_| !whole), q)
     }
-    /// What the library is searched for. The field on top of the Spotify version leaves it alone.
+    /// What the library is searched for. A field on top of the window leaves it alone.
     fn library_filter(&self) -> &str {
         match () {
             _ if self.v.library_search && !self.v.rail => &self.v.library_query,
-            _ if css::spotify() => "",
+            _ if css::flat() => "",
             _ => &self.v.query,
         }
     }
@@ -221,7 +221,7 @@ impl Desk {
         self.v.found[slot] = Some(Found { page, pages, kind, sort, q, items: items.clone() });
         Some(items)
     }
-    fn places(&self) -> [(Icon, &'static str, Route, bool); 3] {
+    pub fn places(&self) -> [(Icon, &'static str, Route, bool); 3] {
         [
             (Icon::Home, "Home", Route::home(), matches!(self.route, Route::Home(_))),
             (Icon::Clock, "Recents", Route::Recents(0), matches!(self.route, Route::Recents(_))),
@@ -497,6 +497,9 @@ impl Desk {
         let plays = self.audio.is_context_active(route.as_ref().map_or(&i.uri, |r| r.uri()));
         let flat = css::spotify();
         ui.painter().fill(c, if flat { 6. } else { 12. }, Color::white(0.14 * t + 0.07 * h * (1. - t)));
+        if css::fluent() {
+            fluent::marker(ui, c, t)
+        }
         let color = if plays { accent_color() } else { WHITE };
         let line = item_line(i);
         match shape {
@@ -515,7 +518,7 @@ impl Desk {
                 }
             }
             Shape::Row => {
-                let (z, x, name, weight, small) = if flat { (48., 68., 16., Weight::Regular, 14.) } else { (36., 54., 14.5, Weight::Semibold, 12.5) };
+                let (z, x, name, weight, small) = if flat { (48., 68., 16., Weight::Regular, 14.) } else { (36., 54., 14.5, label_weight(), 12.5) };
                 let mid = c.height() * 0.5;
                 self.item_art(ui, sub(c, 8., mid - z * 0.5, z, z), i);
                 let w = c.width() - x - if plays { 32. } else { 8. };
@@ -530,8 +533,8 @@ impl Desk {
             }
             Shape::Line => {
                 let w = c.width() - 16. - if plays || i.pinned { 24. } else { 0. };
-                let name = ui.ctx.measure(display, 14., Weight::Semibold).x + 10.;
-                text(ui, sub(c, 8., 0., w, c.height()), display, 14., Weight::Semibold, color);
+                let name = ui.ctx.measure(display, 14., label_weight()).x + 10.;
+                text(ui, sub(c, 8., 0., w, c.height()), display, 14., label_weight(), color);
                 // Less than this holds no word.
                 if w - name > 40. {
                     text(ui, sub(c, 8. + name, 0.5, w - name, c.height()), &line, 12.5, Weight::Regular, MUTED)
@@ -797,7 +800,7 @@ impl Desk {
             let artists = !t.artist_names.is_empty();
             let y = b.height() * 0.5;
             let title = sub(b, text_x, if artists { y - 20. } else { y - 11. }, title_w, 22.);
-            let (size, weight) = if flat { (16., Weight::Regular) } else { (14.5, Weight::Semibold) };
+            let (size, weight) = if flat { (16., Weight::Regular) } else { (14.5, label_weight()) };
             text(ui, title, name, size, weight, if on { accent_color() } else { WHITE });
             let mut on_artist = false;
             if artists {
@@ -1083,7 +1086,7 @@ impl Desk {
             self.set_skin(ui.ctx, skin)
         }
         self.zoom_level(ui);
-        if !css::spotify() && self.setting_switch(ui, tr("Blurred artwork"), !self.extra.plain) {
+        if !css::flat() && self.setting_switch(ui, tr("Blurred artwork"), !self.extra.plain) {
             self.extra.plain ^= true;
             self.save()
         }
@@ -1426,6 +1429,9 @@ impl Desk {
         let bg = theme.surface_bg.unwrap_or_else(|| Color::white(0.044));
         let fg = theme.text.unwrap_or(WHITE);
         p.fill(a, 13., bg.fade(theme.surface_opacity.unwrap_or(1.0)));
+        if css::fluent() {
+            p.stroke(a, 13., 1., Color::white(0.055));
+        }
         p.text(vec2(a.left() + 15., (a.center().y - l.size.y * 0.5).round()), &l, fg);
         sub(a, w - size - 14., (a.height() * 0.5 - 17.).round(), size, 34.)
     }

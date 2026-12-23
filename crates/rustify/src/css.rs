@@ -82,6 +82,32 @@ impl CustomTheme {
             ..Default::default()
         }
     }
+    /// Dark colors of Windows 11, with the accent color the listener has chosen there.
+    fn windows() -> Self {
+        let gray = |hex| Some(Color::hex(hex));
+        let (accent, clear) = (Some(system_accent()), Some(Color::TRANSPARENT));
+        Self {
+            bg_top: gray(BASE),
+            bg_bottom: gray(BASE),
+            bg_glow: clear,
+            accent,
+            text: gray(0xffffff),
+            muted: gray(0xc8c8c8),
+            faint: gray(0x8f8f8f),
+            ink: gray(0),
+            button_bg: Some(Color::white(0.06)),
+            button_hover_bg: Some(Color::white(0.095)),
+            button_border: Some(Color::white(0.08)),
+            button_active_bg: accent,
+            button_active_color: gray(0),
+            play_bg: accent,
+            play_color: gray(0),
+            icon_hover_bg: Some(Color::white(0.1)),
+            surface_bg: Some(Color::white(0.05)),
+            surface_border: Some(Color::white(0.055)),
+            ..Default::default()
+        }
+    }
     /// These colors, and those of `base` where there are none.
     fn over(self, base: Self) -> Self {
         macro_rules! merge {
@@ -93,6 +119,26 @@ impl CustomTheme {
             icon_color icon_hover_bg surface_bg surface_bg_bottom surface_border surface_opacity
             glass_tint glass_opacity blur)
     }
+}
+
+/// The window of the Windows 11 version, below its panels.
+pub const BASE: u32 = 0x202020;
+
+/// The accent color from the settings of Windows, in the light shade it uses on dark windows.
+pub fn system_accent() -> Color {
+    static ACCENT: std::sync::LazyLock<u32> = std::sync::LazyLock::new(|| {
+        #[cfg(windows)]
+        {
+            const KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent";
+            // Eight shades of four bytes, from light to dark.
+            let shades = windows_registry::CURRENT_USER.open(KEY).and_then(|k| k.get_value("AccentPalette"));
+            if let Some([r, g, b]) = shades.ok().and_then(|v| v.get(4..7).and_then(|c| <[u8; 3]>::try_from(c).ok())) {
+                return u32::from_be_bytes([0, r, g, b]);
+            }
+        }
+        0x60cdff
+    });
+    Color::hex(*ACCENT)
 }
 
 thread_local! {
@@ -108,13 +154,26 @@ pub fn active() -> CustomTheme {
 
 pub fn set_active(theme: CustomTheme) {
     OWN.set(theme);
-    let theme = if spotify() { theme.over(CustomTheme::spotify()) } else { theme };
+    let theme = match SKIN.get() {
+        Skin::Spotify => theme.over(CustomTheme::spotify()),
+        Skin::Windows => theme.over(CustomTheme::windows()),
+        Skin::Glass => theme,
+    };
     ACTIVE_THEME.with(|cell| *cell.borrow_mut() = theme);
 }
 
 /// Whether the Spotify version of the interface is drawn.
 pub fn spotify() -> bool {
     SKIN.get() == Skin::Spotify
+}
+
+/// Whether the Windows 11 version is drawn.
+pub fn fluent() -> bool {
+    SKIN.get() == Skin::Windows
+}
+/// Whether surfaces are plain, as in every version but the glass one.
+pub fn flat() -> bool {
+    SKIN.get() != Skin::Glass
 }
 
 pub fn set_skin(skin: Skin) {

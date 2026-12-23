@@ -1,4 +1,4 @@
-//! The choice between the two versions of the interface, on the first start and in Settings.
+//! The choice between the versions of the interface, on the first start and in Settings.
 use super::*;
 
 /// A version in a few strokes.
@@ -30,6 +30,33 @@ fn preview(ui: &mut Ui, a: Rect, skin: Skin) {
             p.fill(at(48., 50.7, 3.6, 3.6), Corner::Capsule, Color::WHITE);
             p.fill(at(3., 51., 6., 6.), 1.5, Color::hex(0x8fb4e8));
         }
+        Skin::Windows => {
+            let (base, page, item) = (Color::hex(css::BASE), Color::hex(0x2b2b2b), Color::hex(0x3a3a3a));
+            let accent = css::system_accent();
+            p.fill(a, 6., base);
+            p.fill(at(34., 2.5, 32., 4.), 1., item);
+            p.fill(at(24., 9., 76., 39.), 3., page);
+            p.fill(at(2., 11., 20., 6.), 1.5, item);
+            p.fill(at(2., 12.5, 0.9, 3.), 0.5, accent);
+            for n in 0..5 {
+                p.fill(at(4.5, 12.2 + n as f32 * 7., 3.6, 3.6), 1., Color::white(0.24));
+                p.fill(at(11., 13.3 + n as f32 * 7., 8., 1.4), 1., line);
+            }
+            p.fill(at(28., 13., 13., 13.), 2., accent);
+            p.fill(at(44., 14., 28., 4.), 1., Color::WHITE);
+            p.fill(at(44., 21.5, 12., 4.5), 1., accent);
+            p.fill(at(58., 21.5, 12., 4.5), 1., item);
+            for n in 0..3 {
+                p.fill(at(28., 31. + n as f32 * 5.6, 66., 4.4), 1., Color::white(0.06));
+            }
+            p.fill(at(2., 50., 96., 0.8), 0.5, line);
+            p.fill(at(2., 50., 34., 0.8), 0.5, accent);
+            p.fill(at(3., 52.6, 5.4, 5.4), 1., accent);
+            p.fill(at(47.5, 52.8, 5., 5.), Corner::Capsule, accent);
+            for (n, c) in [Color::white(0.5), Color::white(0.5), Color::white(0.5)].into_iter().enumerate() {
+                p.fill(at(86. + n as f32 * 4., 3.8, 1.6, 1.6), 0.5, c);
+            }
+        }
         Skin::Glass => {
             let glass = Color::white(0.15);
             p.gradient(a, 6., Color::hex(0x6d55b8), Color::hex(0x1b1a3a), vec2(0.4, 1.));
@@ -47,15 +74,20 @@ fn preview(ui: &mut Ui, a: Rect, skin: Skin) {
         }
     }
 }
+/// Width of one card when all of them get `w`.
+fn card_width(w: f32) -> f32 {
+    let n = Skin::ALL.len() as f32;
+    (w - 16. * (n - 1.)) / n
+}
 /// How tall [`cards`] are when they get `w`.
 pub fn cards_height(w: f32) -> f32 {
-    ((w - 16.) * 0.5 - 24.) * 0.6 + 102.
+    (card_width(w) - 24.) * 0.6 + 118.
 }
-/// Both versions next to each other. Returns the one that was pressed.
+/// The versions next to each other. Returns the one that was pressed.
 pub fn cards(ui: &mut Ui, a: Rect, on: Option<Skin>) -> Option<Skin> {
-    let w = (a.width() - 16.) * 0.5;
+    let w = card_width(a.width());
     let mut picked = None;
-    for (n, (skin, name)) in Skin::ALL.into_iter().enumerate() {
+    for (n, (skin, name)) in Skin::ALL.iter().copied().enumerate() {
         let b = sub(a, n as f32 * (w + 16.), 0., w, a.height());
         let (r, h) = hit(ui, ("skin", n), b, name);
         let t = ui.ctx.animate_bool(r.id.with("on"), on == Some(skin), Tuning::SNAP);
@@ -65,10 +97,11 @@ pub fn cards(ui: &mut Ui, a: Rect, on: Option<Skin>) -> Option<Skin> {
         preview(ui, pic, skin);
         let what = match skin {
             Skin::Spotify => tr("Looks like the desktop app. Lightest on the GPU."),
+            Skin::Windows => tr("The shapes and accent color of your Windows."),
             Skin::Glass => tr("Blurred glass over the artwork."),
         };
         text(ui, sub(b, 14., pic.height() + 20., w - 28., 24.), name, 16., Weight::Bold, WHITE);
-        let l = clamp(ui, what, 13., Weight::Regular, w - 28., 2);
+        let l = clamp(ui, what, 13., Weight::Regular, w - 28., 3);
         ui.painter().text(vec2(b.left() + 14., pic.bottom() + 34.), &l, muted_color());
         if r.clicked() {
             picked = Some(skin)
@@ -101,6 +134,7 @@ pub fn store(skin: Skin) {
         Default::default()
     });
     all.insert("skin".into(), serde_json::json!(skin));
+    all.insert("windows_look".into(), serde_json::json!(cfg!(windows)));
     let _ = std::fs::create_dir_all(&dir);
     let _ = std::fs::write(path, serde_json::Value::Object(all).to_string());
 }
@@ -111,7 +145,7 @@ impl Desk {
         self.look = Look::of(skin);
         css::set_skin(skin);
         self.look.apply(ctx);
-        // Only one of the two keeps blurred covers.
+        // Only one of them keeps blurred covers.
         self.art.clear(ctx);
         ctx.close_popups();
         // The page this was chosen on would vanish under them.
@@ -129,4 +163,20 @@ fn a_choice_before_signing_in_keeps_the_other_settings() {
     let extra: Extras = serde_json::from_value(before).unwrap();
     assert_eq!((extra.skin, extra.zoom, extra.lyric_size), (Some(Skin::Spotify), 1, 1));
     assert_eq!(serde_json::from_str::<Extras>("{}").unwrap().skin, None, "older settings ask once");
+}
+#[test]
+#[cfg(windows)]
+fn glass_becomes_the_look_of_windows_once() {
+    let mut old: Extras = serde_json::from_value(serde_json::json!({ "skin": Skin::Glass })).unwrap();
+    assert!(old.move_to_windows_look());
+    assert_eq!(old.skin, Some(Skin::Windows));
+    old.skin = Some(Skin::Glass);
+    assert!(!old.move_to_windows_look());
+    assert_eq!(old.skin, Some(Skin::Glass), "going back lasts");
+    let mut chosen: Extras = serde_json::from_value(serde_json::json!({ "skin": Skin::Spotify })).unwrap();
+    chosen.move_to_windows_look();
+    assert_eq!(chosen.skin, Some(Skin::Spotify), "a choice of another look stays");
+    let mut new = Extras::default();
+    new.move_to_windows_look();
+    assert_eq!(new.skin, None, "a new listener is asked");
 }

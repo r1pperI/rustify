@@ -875,7 +875,7 @@ impl Desk {
             let title = i18n::label(&c.title);
             let (r, h) = hit(ui, (&c.uri, &c.title), b, title);
             let col = Color::hex(c.color);
-            let flat = css::spotify();
+            let flat = css::flat();
             let to = if flat { col } else { col.lerp(INK, 0.6) };
             ui.painter().gradient(b, if flat { 8. } else { 18. }, col.lerp(WHITE, 0.10 * h), to, vec2(0.6, 1.));
             self.cover(ui, sub(b, b.width() - 80., 16., 64., 64.), &c.art, false, Icon::Music);
@@ -1175,10 +1175,10 @@ impl Desk {
         let art = sub(b, 0., 0., w, w);
         self.card(ui, key, b, c, menu, (art, c.round), |d, ui, r, h| {
             let (down, flat) = (press(ui, r), css::spotify());
-            if flat {
+            if css::flat() {
                 ui.painter().fill(b.expand(12.), 6., Color::white(0.08 * h))
             }
-            let (size, weight, small) = if flat { (16., Weight::Regular, 14.) } else { (14.5, Weight::Semibold, 13.) };
+            let (size, weight, small) = if flat { (16., Weight::Regular, 14.) } else { (14.5, label_weight(), 13.) };
             d.cover(ui, art.shrink(down * 2.), &c.art, c.round, fallback(c));
             let on = d.audio.is_context_active(&c.uri);
             text(ui, sub(b, 1., w + 7., w - 2., 21.), item_title(&c.uri, &c.title), size, weight, if on { accent_color() } else { WHITE });
@@ -1196,13 +1196,16 @@ impl Desk {
         let flat = css::spotify();
         let art = if flat { sub(b, 0., 0., b.height(), b.height()) } else { sub(b, 4., 4., ENTRY - 8., ENTRY - 8.) };
         self.card(ui, ("entry", n, &c.uri), b, c, self.card_target(c), (art, false), |d, ui, r, h| {
+            if css::fluent() {
+                ui.painter().stroke(b, 10., 1., Color::white(0.055))
+            }
             ui.painter().fill(b, if flat { 4. } else { 10. }, Color::white(if flat { 0.1 + 0.1 * h } else { 0.07 + 0.06 * h }));
             // Square for artists too, so a grid of these keeps one left edge.
             d.cover(ui, art, &c.art, false, fallback(c));
             let w = b.width() - 82. - 44. * h.max(on as u8 as f32);
             // In the history a song and its album may lie side by side.
             let line = !flat || matches!(d.route, Route::Recents(_));
-            let (x, y, weight) = (if flat { 76. } else { 72. }, if line { 10. } else { 21. }, if flat { Weight::Bold } else { Weight::Semibold });
+            let (x, y, weight) = (if flat { 76. } else { 72. }, if line { 10. } else { 21. }, if flat { Weight::Bold } else { label_weight() });
             let w = w + 72. - x;
             text(ui, sub(b, x, y, w, 22.), item_title(&c.uri, &c.title), if flat { 14. } else { 15. }, weight, if on { accent_color() } else { WHITE });
             if line {
@@ -1225,7 +1228,7 @@ impl Desk {
         ui.space(24.);
         // Up to the glass on both sides, where the scroll area of the page ends.
         let (x, clip) = (ui.next_pos().x, ui.clip);
-        let rest = if css::spotify() { 0. } else { 6. };
+        let rest = if css::flat() { 0. } else { 6. };
         let bleed = (x - clip.left() - rest, clip.right() - x - ui.available_width() - rest);
         ui.spacing = 8.;
         let near = self.strip(ui, title, cards, self.look.card, bleed);
@@ -1237,7 +1240,7 @@ impl Desk {
     fn strip(&mut self, ui: &mut Ui, title: &str, cards: &[Card], w: f32, bleed: (f32, f32)) -> bool {
         let gap = self.look.space;
         // Tiles there light up a little past their edge.
-        let pad = if css::spotify() { 12. } else { 0. };
+        let pad = if css::flat() { 12. } else { 0. };
         let head = row(ui, 34.);
         let a = row(ui, w + 50. + pad * 2.);
         if !head.union(a).intersects(&ui.clip) {
