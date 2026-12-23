@@ -582,5 +582,8 @@
  "These songs are too short to mix": "Песни слишком короткие для микса",
  "They play one after the other": "Они сыграют друг за другом",
  "BPM": "BPM",
- "Key": "Тональность"
+ "Key": "Тональность",
+ "Clear cover cache?": "Очистить кэш обложек?",
+ "Covers will be loaded again as needed.": "Обложки загрузятся снова, когда понадобятся.",
+ "Spotify Soloist picks the best quality your account allows.": "Spotify Soloist сам выбирает лучшее качество, доступное вашему аккаунту."
 }

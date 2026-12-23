@@ -582,5 +582,8 @@
  "These songs are too short to mix": "Estas canciones son demasiado cortas",
  "They play one after the other": "Suenan una tras otra",
  "BPM": "BPM",
- "Key": "Tono"
+ "Key": "Tono",
+ "Clear cover cache?": "¿Borrar la caché de portadas?",
+ "Covers will be loaded again as needed.": "Las portadas se volverán a cargar cuando haga falta.",
+ "Spotify Soloist picks the best quality your account allows.": "Spotify Soloist elige la mejor calidad que permite tu cuenta."
 }

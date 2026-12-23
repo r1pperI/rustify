@@ -13,7 +13,6 @@ reqwest.workspace = true
 tokio.workspace = true
 base64 = "0.22"
 ring = "0.17"
-flate2 = { version = "1", features = ["zlib-rs"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }

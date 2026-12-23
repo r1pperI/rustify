@@ -1,6 +1,6 @@
 use crate::ogg::DecodedAudio;
 
-/// Decodes a raw FLAC stream (e.g. PlayPlay-decrypted Spotify FLAC/FLAC 24-bit)
+/// Decodes a raw FLAC stream (16 or 24 bit)
 /// into interleaved f32 PCM.
 pub fn decode_flac(data: &[u8]) -> Result<DecodedAudio, String> {
     let mut reader = claxon::FlacReader::new(data).map_err(|e| format!("flac header: {e}"))?;

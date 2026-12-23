@@ -221,7 +221,6 @@ impl Desk {
             extra.search_history_v2 = true;
         }
         extra.validate_eq();
-        rustify_core::spclient::set_audio_quality(extra.audio_quality);
         let cached_access = extra.dj_access;
         let skin = extra.skin.unwrap_or_default();
         let account = s.username().unwrap_or_default();
@@ -233,16 +232,10 @@ impl Desk {
             limit: Arc::new(tokio::sync::Semaphore::new(6)),
             tracks: Default::default(),
         };
-        let cache = AudioCache::new(
-            AudioCache::default_dir().dir(),
-            prefs.audio_cache_limit_mb.clamp(64, 16384) * 1024 * 1024,
-        );
-        let mut downloads = OfflineManifest::load_default();
-        if downloads.prune_missing(&cache) {
-            let _ = downloads.save_default();
+        if !cfg!(test) {
+            std::thread::spawn(user_data::remove_decrypted_audio);
         }
-        downloads.cleanup_orphans(&cache);
-        let player = Player::spawn_with(s.clone(), cache);
+        let player = Player::spawn(s.clone());
         let audio = player.snapshot();
         player.set_volume(prefs.volume);
         player.send(PlayerCommand::SkipDjSpeech(extra.skip_dj_speech));
@@ -287,8 +280,6 @@ impl Desk {
             local: audio,
             prefs,
             extra,
-            downloads,
-            download: None,
             presence: None,
             route: Route::home(),
             pages: Pages::new(),
@@ -1166,14 +1157,6 @@ impl Desk {
         if !self.extra.no_connect && self.v.connect.enabled && self.v.connect.connected {
             if let Some(cluster) = self.v.connect.cluster.clone() {
                 if cluster.active_is_remote(&self.extra.connect_id) {
-                    let current = cluster.player.track.uri.as_str();
-                    if current.starts_with("spotify:track:")
-                        && cluster.player.duration_ms <= 10 * 60 * 1000
-                        && self.v.connect_prefetched != current
-                    {
-                        self.v.connect_prefetched = current.to_string();
-                        self.player.prefetch(current);
-                    }
                     let uris: Vec<String> = std::iter::once(&cluster.player.track)
                         .chain(cluster.player.next.iter())
                         .take(24)
@@ -1906,12 +1889,6 @@ impl Desk {
                     if self.v.remote_tracks.len() > 400 {
                         self.v.remote_tracks.clear();
                     }
-                }
-                Event::DownloadProgress(uri, title, done, total) => {
-                    self.download_progress(ctx, &uri, &title, done, total);
-                }
-                Event::DownloadDone(uri, outcome) => {
-                    self.download_done(ctx, &uri, outcome);
                 }
             }
         }

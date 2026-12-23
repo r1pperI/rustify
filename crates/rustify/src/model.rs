@@ -1,6 +1,5 @@
 use super::*;
 pub use crate::i18n::Language;
-pub use rustify_core::spclient::AudioQuality;
 
 pub const LIKED: &str = COLLECTION_TRACKS_URI;
 pub const LOCAL: &str = "rustify:files";
@@ -466,7 +465,6 @@ pub struct Extras {
     pub close_behavior: CloseBehavior,
     pub plain: bool,
     pub output: Option<String>,
-    pub audio_quality: AudioQuality,
     /// Change it with [`Desk::set_artwork`].
     pub artwork: ArtworkQuality,
     #[serde(default)]
@@ -727,7 +725,6 @@ pub struct View {
     pub connect_skipped: HashSet<String>,
     pub connect_fetch_at: f64,
     pub connect_remote: String,
-    pub connect_prefetched: String,
     pub connect_pending: Option<(String, f64)>,
     pub connect_volume: Option<RemoteVolume>,
     pub connect_active: Option<connect::DeviceView>,
@@ -1107,7 +1104,6 @@ mod tests {
         let extras: Extras = serde_json::from_str("{}").unwrap();
         assert_eq!(extras.fps_limit, FpsLimit::Adaptive);
         assert_eq!(extras.close_behavior, CloseBehavior::MinimizeToTray);
-        assert_eq!(extras.audio_quality, AudioQuality::Auto);
         assert_eq!(extras.artwork, ArtworkQuality::Default);
         assert_eq!(extras.language, None);
         assert!(!extras.custom_css);

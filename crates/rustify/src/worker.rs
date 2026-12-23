@@ -2,13 +2,6 @@
 //! session owns a separate channel, so a late reply cannot reach a new account.
 use super::*;
 use native::decode_canvas;
-use std::sync::atomic::{AtomicBool, Ordering};
-
-pub enum DownloadOutcome {
-    Done(Box<OfflinePlaylist>),
-    Cancelled,
-    Failed(String),
-}
 
 pub enum Event {
     Outputs(Vec<(String, String)>),
@@ -32,8 +25,6 @@ pub enum Event {
     LibraryFolder(String, u64, Result<Vec<LibraryItem>, &'static str>),
     Credits(String, Result<TrackCredits, &'static str>),
     ConnectTracks(Vec<String>, Vec<Track>),
-    DownloadProgress(String, String, usize, usize),
-    DownloadDone(String, DownloadOutcome),
 }
 #[derive(Clone)]
 pub struct Jobs {
@@ -99,22 +90,7 @@ impl Jobs {
         if let Some(page) = lab::fixture::page(r).await {
             return page;
         }
-        match self.fetch_online(r).await {
-            Ok(page) => Ok(page),
-            Err(e) => {
-                let offline = OfflineManifest::load_default();
-                match r {
-                    Route::Item(u, _) => offline
-                        .get(u)
-                        .map(|p| Page::List(p.to_page()))
-                        .ok_or(e),
-                    Route::Library(f) if f.is_empty() && !offline.is_empty() => {
-                        Ok(Page::Library(offline.library()))
-                    }
-                    _ => Err(e),
-                }
-            }
-        }
+        self.fetch_online(r).await
     }
 
     async fn fetch_online(&self, r: &Route) -> Result<Page, SpotifyError> {
@@ -307,34 +283,7 @@ impl Jobs {
     pub fn cache(&self, clear: bool) {
         let j = self.clone();
         tokio::task::spawn_blocking(move || {
-            let cache = AudioCache::default_dir();
-            let res = (|| -> std::io::Result<u64> {
-                let mut bytes = 0;
-                if cache.dir().is_dir() {
-                    for entry in std::fs::read_dir(cache.dir())? {
-                        let entry = entry?;
-                        let p = entry.path();
-                        if !entry.file_type()?.is_file()
-                            || p.extension().and_then(|x| x.to_str()) != Some("ogg")
-                            || !p.with_extension("fmt").is_file()
-                        {
-                            continue;
-                        }
-                        if clear {
-                            std::fs::remove_file(&p)?;
-                            std::fs::remove_file(p.with_extension("fmt"))?
-                        } else {
-                            bytes += entry.metadata()?.len()
-                        }
-                    }
-                }
-                if clear {
-                    cover_cache::clear()?;
-                } else if let Ok(cover_bytes) = cover_cache::bytes() {
-                    bytes = bytes.saturating_add(cover_bytes);
-                }
-                Ok(bytes)
-            })();
+            let res = if clear { cover_cache::clear().map(|_| 0) } else { cover_cache::bytes() };
             j.send(Event::Cache(res.ok()))
         });
     }
@@ -479,146 +428,6 @@ impl Jobs {
             .unwrap_or_default();
             j.send(Event::Movie(u, token, frames));
         })
-    }
-    pub fn download_playlist(
-        &self,
-        uri: String,
-        snapshot: Option<OfflinePlaylist>,
-        cancel: Arc<AtomicBool>,
-    ) {
-        let j = self.clone();
-        tokio::spawn(async move {
-            let cache = AudioCache::default_dir();
-            let result = download_playlist_job(&j, &uri, snapshot, &cache, &cancel).await;
-            if matches!(result, DownloadOutcome::Cancelled | DownloadOutcome::Failed(_)) {
-                let manifest = OfflineManifest::load_default();
-                manifest.cleanup_orphans(&cache);
-            }
-            j.send(Event::DownloadDone(uri, result));
-        });
-    }
-}
-
-async fn wait_or_cancel<F: std::future::Future>(
-    fut: F,
-    cancel: &AtomicBool,
-) -> Option<F::Output> {
-    tokio::pin!(fut);
-    loop {
-        if cancel.load(Ordering::Relaxed) {
-            return None;
-        }
-        tokio::select! {
-            out = &mut fut => return Some(out),
-            _ = tokio::time::sleep(Duration::from_millis(120)) => {}
-        }
-    }
-}
-
-async fn download_playlist_job(
-    j: &Jobs,
-    uri: &str,
-    snapshot: Option<OfflinePlaylist>,
-    cache: &AudioCache,
-    cancel: &AtomicBool,
-) -> DownloadOutcome {
-    let playlist = match snapshot {
-        Some(p) => p,
-        None => {
-            let sp = SpClient::new(j.api.clone());
-            let viewer = (!j.user.is_empty()).then_some(j.user.as_str());
-            let loaded = wait_or_cancel(
-                async {
-                    if uri == LIKED {
-                        load_liked_songs_for(&sp, &j.api, viewer).await
-                    } else {
-                        load_playlist_for(&sp, &j.api, uri, viewer).await
-                    }
-                },
-                cancel,
-            )
-            .await;
-            match loaded {
-                None => return DownloadOutcome::Cancelled,
-                Some(Ok(page)) => OfflinePlaylist::from(&page),
-                Some(Err(e)) => return DownloadOutcome::Failed(download_error(&e)),
-            }
-        }
-    };
-    if cancel.load(Ordering::Relaxed) {
-        return DownloadOutcome::Cancelled;
-    }
-    let uris = playlist.download_uris();
-    if uris.is_empty() {
-        return DownloadOutcome::Failed(tr("No playable tracks in this playlist.").into());
-    }
-    let total = uris.len();
-    j.send(Event::DownloadProgress(
-        playlist.uri.clone(),
-        playlist.title.clone(),
-        0,
-        total,
-    ));
-    let sp = SpClient::new(j.api.clone());
-    for (idx, track_uri) in uris.iter().enumerate() {
-        if cancel.load(Ordering::Relaxed) {
-            return DownloadOutcome::Cancelled;
-        }
-        if !cache.is_pinned(track_uri) {
-            let result = wait_or_cancel(download_track(&sp, cache, track_uri), cancel).await;
-            match result {
-                None => return DownloadOutcome::Cancelled,
-                Some(Err(e)) => {
-                    if cancel.load(Ordering::Relaxed) {
-                        return DownloadOutcome::Cancelled;
-                    }
-                    return DownloadOutcome::Failed(download_error(&e));
-                }
-                Some(Ok(())) => {}
-            }
-        }
-        j.send(Event::DownloadProgress(
-            playlist.uri.clone(),
-            playlist.title.clone(),
-            idx + 1,
-            total,
-        ));
-    }
-    if cancel.load(Ordering::Relaxed) {
-        return DownloadOutcome::Cancelled;
-    }
-    DownloadOutcome::Done(Box::new(playlist))
-}
-
-async fn download_track(
-    sp: &SpClient,
-    cache: &AudioCache,
-    track_uri: &str,
-) -> Result<(), SpotifyError> {
-    let resolved = sp
-        .resolved_track_uri(track_uri)
-        .await
-        .unwrap_or_else(|| track_uri.to_string());
-    if let Some((format, data)) = cache.get(track_uri) {
-        return cache.put_pinned(track_uri, format, &data);
-    }
-    if resolved != track_uri {
-        if let Some((format, data)) = cache.get(&resolved) {
-            return cache.put_pinned(track_uri, format, &data);
-        }
-    }
-    let (format, data) = sp.fetch_decrypted_ogg(&resolved).await?;
-    cache.put_pinned(track_uri, format, &data)
-}
-
-fn download_error(e: &SpotifyError) -> String {
-    let s = e.to_string();
-    if s.contains("http status 429") || s.contains("rate-limited") {
-        tr("Spotify rate limit reached. Wait a minute and try again.").into()
-    } else if s.contains("http status 403") {
-        tr("Some tracks can’t be downloaded on your account.").into()
-    } else {
-        tr("Couldn't download this playlist. Check your connection and try again.").into()
     }
 }
 

@@ -1,11 +1,10 @@
 ﻿use rustify_audio::{decode_audio, DecodedAudio};
-use rustify_core::playplay::PlayPlayEngine;
 use rustify_core::{ApiClient, AuthSession, Pathfinder, SpClient};
 use rustify_proto::graphql;
 
 fn usage() -> ! {
     eprintln!(
-        "usage:\n  rustify-cli login-device [scope]\n  rustify-cli login-status\n  rustify-cli logout\n  rustify-cli whoami\n  rustify-cli profile\n  rustify-cli mix <spotify:track:id>\n  rustify-cli lyrics <track-uri>\n  rustify-cli canvas <track-uri> [out.mp4]\n  rustify-cli recents [limit]\n  rustify-cli playlist <id|spotify:playlist:...>\n  rustify-cli playlist-full <playlist-uri>\n  rustify-cli liked\n  rustify-cli track <spotify:track:...>\n  rustify-cli episode <spotify:episode:...>\n  rustify-cli show <spotify:show:...> [limit]\n  rustify-cli search <query>\n  rustify-cli home [facet]\n  rustify-cli browse\n  rustify-cli album <spotify:album:...>\n  rustify-cli artist <spotify:artist:...>\n  rustify-cli library\n  rustify-cli like <uri>...\n  rustify-cli unlike <uri>...\n  rustify-cli in-library <uri>...\n  rustify-cli follow <username>...\n  rustify-cli unfollow <username>...\n  rustify-cli following <user-uri>...\n  rustify-cli library-full\n  rustify-cli playlist-create <name>\n  rustify-cli playlist-delete <playlist-uri>\n  rustify-cli playlist-rename <playlist-uri> <name>\n  rustify-cli playlist-add <playlist-uri> <item-uri>... [--top]\n  rustify-cli playlist-remove <playlist-uri> <track-uri>\n  rustify-cli playlist-move <playlist-uri> <uid> <top|bottom>\n  rustify-cli playlist-public <playlist-uri> <true|false>\n  rustify-cli folder-create <name>\n  rustify-cli folder-rename <folder-uri> <name>\n  rustify-cli folder-delete <folder-uri>\n  rustify-cli discord-test <details> <state> [seconds]\n  rustify-cli stream-test <track-or-episode-uri> [seconds] [seek_ms]\n  rustify-cli local-scan <folder>...\n  rustify-cli local-list\n  rustify-cli decode-any <audio-file>\n  rustify-cli player-test <track-or-playlist-uri> [seconds] [seek_ms]\n  rustify-cli query <operationName> [variables-json]\n  rustify-cli queries [filter]\n  rustify-cli audio <track-uri> [out.ogg]\n  rustify-cli play <track-uri> [seconds]\n  rustify-cli play-file <in.ogg> [seconds]\n  rustify-cli decrypt-file <encrypted> <license-response> <out>\n  rustify-cli decode-ogg <in.ogg> [out.wav]"
+        "usage:\n  rustify-cli login-device [scope]\n  rustify-cli login-status\n  rustify-cli logout\n  rustify-cli whoami\n  rustify-cli profile\n  rustify-cli mix <spotify:track:id>\n  rustify-cli lyrics <track-uri>\n  rustify-cli canvas <track-uri> [out.mp4]\n  rustify-cli recents [limit]\n  rustify-cli playlist <id|spotify:playlist:...>\n  rustify-cli playlist-full <playlist-uri>\n  rustify-cli liked\n  rustify-cli track <spotify:track:...>\n  rustify-cli episode <spotify:episode:...>\n  rustify-cli show <spotify:show:...> [limit]\n  rustify-cli search <query>\n  rustify-cli home [facet]\n  rustify-cli browse\n  rustify-cli album <spotify:album:...>\n  rustify-cli artist <spotify:artist:...>\n  rustify-cli library\n  rustify-cli like <uri>...\n  rustify-cli unlike <uri>...\n  rustify-cli in-library <uri>...\n  rustify-cli follow <username>...\n  rustify-cli unfollow <username>...\n  rustify-cli following <user-uri>...\n  rustify-cli library-full\n  rustify-cli playlist-create <name>\n  rustify-cli playlist-delete <playlist-uri>\n  rustify-cli playlist-rename <playlist-uri> <name>\n  rustify-cli playlist-add <playlist-uri> <item-uri>... [--top]\n  rustify-cli playlist-remove <playlist-uri> <track-uri>\n  rustify-cli playlist-move <playlist-uri> <uid> <top|bottom>\n  rustify-cli playlist-public <playlist-uri> <true|false>\n  rustify-cli folder-create <name>\n  rustify-cli folder-rename <folder-uri> <name>\n  rustify-cli folder-delete <folder-uri>\n  rustify-cli discord-test <details> <state> [seconds]\n  rustify-cli local-scan <folder>...\n  rustify-cli local-list\n  rustify-cli decode-any <audio-file>\n  rustify-cli player-test <track-or-playlist-uri> [seconds] [seek_ms]\n  rustify-cli query <operationName> [variables-json]\n  rustify-cli queries [filter]\n  rustify-cli play-file <in.ogg> [seconds]\n  rustify-cli decode-ogg <in.ogg> [out.wav]"
     );
     std::process::exit(2);
 }
@@ -34,13 +33,6 @@ fn write_wav(path: &str, audio: &DecodedAudio) -> std::io::Result<()> {
         out.write_all(&v.to_le_bytes())?;
     }
     Ok(())
-}
-
-async fn fetch_decrypted_ogg(
-    sp: &SpClient,
-    uri: &str,
-) -> Result<(u32, Vec<u8>), rustify_core::SpotifyError> {
-    sp.fetch_decrypted_ogg(uri).await
 }
 
 fn play_ogg_bytes(data: &[u8], seconds: f64) -> Result<(), std::io::Error> {
@@ -143,34 +135,6 @@ async fn main() {
                 eprintln!("decode error: {e}");
                 std::process::exit(1);
             }
-        }
-        return;
-    }
-
-    if args[0] == "decrypt-file" {
-        if args.len() < 4 {
-            usage();
-        }
-        let result: Result<(), Box<dyn std::error::Error>> = (|| {
-            let mut data = std::fs::read(&args[1])?;
-            let license = std::fs::read(&args[2])?;
-            let mut engine = PlayPlayEngine::new()?;
-            let key = engine.derive(&license)?;
-            engine.init_cipher(&key)?;
-            let total = data.len();
-            engine.decrypt(0, &mut data)?;
-            std::fs::write(&args[3], &data)?;
-            println!(
-                "decrypted {} bytes -> {} (magic {:02x?})",
-                total,
-                args[3],
-                &data[..data.len().min(16)]
-            );
-            Ok(())
-        })();
-        if let Err(e) = result {
-            eprintln!("error: {e}");
-            std::process::exit(1);
         }
         return;
     }
@@ -496,46 +460,6 @@ async fn main() {
                 );
                 Ok(())
             })();
-            result
-        }
-        "stream-test" => {
-            let uri = args.get(1).map(String::as_str).unwrap_or_else(|| usage());
-            let secs: u64 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(3);
-            let seek_ms: u64 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(0);
-            let sp = SpClient::new(api.clone());
-            let pf = Pathfinder::new(api.clone());
-            let result: Result<(), rustify_core::SpotifyError> = async {
-                let duration_hint = if uri.starts_with("spotify:episode:") {
-                    rustify_core::podcast::load_episode(&pf, uri).await?.duration_ms
-                } else if uri.starts_with("spotify:track:") {
-                    rustify_core::catalog::load_track(&pf, uri).await?.duration_ms
-                } else {
-                    0
-                };
-                let (format, data) = sp.fetch_decrypted_ogg_cached(&uri, None).await?;
-                println!(
-                    "stream-test: format={} bytes={} duration_hint_ms={}",
-                    format,
-                    data.len(),
-                    duration_hint
-                );
-                let player = rustify_audio::Player::play_stream(data, duration_hint)
-                    .map_err(std::io::Error::other)?;
-                std::thread::sleep(std::time::Duration::from_millis(700));
-                if seek_ms > 0 {
-                    player.seek_ms(seek_ms).map_err(std::io::Error::other)?;
-                    std::thread::sleep(std::time::Duration::from_millis(500));
-                }
-                std::thread::sleep(std::time::Duration::from_secs(secs));
-                println!(
-                    "stream state: position_ms={} total_ms={} finished={}",
-                    player.position_ms(),
-                    player.total_ms(),
-                    player.is_finished()
-                );
-                Ok(())
-            }
-            .await;
             result
         }
         "playlist-full" => {
@@ -886,63 +810,6 @@ async fn main() {
                 }
                 Err(e) => Err(e),
             }
-        }
-        "audio" => {
-            let uri = args.get(1).map(String::as_str).unwrap_or_else(|| usage());
-            let out = args.get(2).map(String::as_str).unwrap_or("track.ogg");
-            let sp = SpClient::new(api);
-            let result: Result<(), rustify_core::SpotifyError> = async {
-                let (format, data) = fetch_decrypted_ogg(&sp, uri).await?;
-                std::fs::write(out, &data)?;
-                println!(
-                    "decrypted format={} bytes={} -> {} (magic {:02x?})",
-                    format,
-                    data.len(),
-                    out,
-                    &data[..data.len().min(16)]
-                );
-                Ok(())
-            }
-            .await;
-            result
-        }
-        "play" => {
-            let uri = args.get(1).map(String::as_str).unwrap_or_else(|| usage());
-            let seconds: f64 = args
-                .get(2)
-                .and_then(|s| s.parse().ok())
-                .unwrap_or(0.0);
-            let sp = SpClient::new(api);
-            let result: Result<(), rustify_core::SpotifyError> = async {
-                let (format, data) = fetch_decrypted_ogg(&sp, uri).await?;
-                eprintln!("fetched+decrypted format={} bytes={}", format, data.len());
-                if data.len() > 40 * 1024 * 1024 {
-                    let player = rustify_audio::Player::play_stream(
-                        std::sync::Arc::new(data),
-                        0,
-                    )
-                    .map_err(std::io::Error::other)?;
-                    if seconds > 0.0 {
-                        std::thread::sleep(std::time::Duration::from_secs_f64(seconds));
-                        println!(
-                            "played position_ms={} total_ms={} finished={}",
-                            player.position_ms(),
-                            player.total_ms(),
-                            player.is_finished()
-                        );
-                    } else {
-                        while !player.is_finished() {
-                            std::thread::sleep(std::time::Duration::from_millis(200));
-                        }
-                        println!("finished position_ms={}", player.position_ms());
-                    }
-                } else {
-                    play_ogg_bytes(&data, seconds)?;
-                }
-                Ok(())
-            }
-            .await;
-            result
         }
         "play-file" => {
             let path = args.get(1).map(String::as_str).unwrap_or_else(|| usage());

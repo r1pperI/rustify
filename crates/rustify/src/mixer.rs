@@ -249,8 +249,6 @@ impl Desk {
         ui.painter().text(vec2(b.left() + 30., (b.center().y - l.size.y * 0.5).round()), &l, c);
         if r.clicked() {
             let songs = [from.clone(), to.clone()];
-            // So that it is there when the listener wants to hear it.
-            self.player.prefetch(&to.uri);
             self.mixer.editor = Some(Editor { list: list.into(), songs, opened: ui.ctx.time, closing: None })
         }
     }

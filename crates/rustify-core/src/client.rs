@@ -65,15 +65,6 @@ impl ApiClient {
         Ok(resp)
     }
 
-    /// Forces a fresh access token from the backing session. Used when a
-    /// PlayPlay license call returns 403 for every format, which can happen
-    /// when an access token was invalidated by another Spotify process.
-    pub async fn force_refresh(&self) -> bool {
-        match &self.session {
-            Some(session) => session.refresh().await.is_ok(),
-            None => false,
-        }
-    }
 
     pub async fn get_json(&self, url: &str) -> Result<Value, SpotifyError> {
         let resp = self

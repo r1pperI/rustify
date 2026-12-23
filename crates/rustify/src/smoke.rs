@@ -182,7 +182,7 @@ async fn live_profile_and_sign_out_dialog() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "uses a signed-in session with liked songs, cached audio and a GPU"]
+#[ignore = "uses a signed-in session with liked songs, Spotify Soloist and a GPU"]
 async fn live_memory_navigation() {
     async fn settle(host: &mut Headless, app: &mut Demo) {
         let start = Instant::now();
@@ -224,34 +224,10 @@ async fn live_memory_navigation() {
         .unwrap()
         .uri
         .clone();
-    let cache = AudioCache::default_dir();
-    let mut songs = tracks
-        .iter()
-        .filter(|t| cache.open(&t.uri).is_some())
-        .take(3)
-        .cloned()
-        .collect::<Vec<_>>();
-    if songs.is_empty() {
-        for entry in std::fs::read_dir(cache.dir()).unwrap().flatten() {
-            let path = entry.path();
-            if path.extension().is_some_and(|ext| ext == "ogg") {
-                let id = path.file_stem().unwrap().to_string_lossy();
-                if id.len() == 22 {
-                    songs.push(Track {
-                        uri: format!("spotify:track:{id}"),
-                        playable: true,
-                        ..Default::default()
-                    });
-                }
-                if songs.len() == 3 {
-                    break;
-                }
-            }
-        }
-    }
+    let songs: Vec<_> = tracks.iter().filter(|t| t.playable).take(3).cloned().collect();
     assert!(!songs.is_empty());
     for (i, song) in songs.into_iter().enumerate() {
-        eprintln!("cached track {i}");
+        eprintln!("track {i}");
         app.0.player.play_track(song);
         settle(&mut host, &mut app).await;
         assert!(app.0.audio.is_playing() && app.0.audio.position_ms > 200);
@@ -299,122 +275,6 @@ async fn live_memory_navigation() {
     settle(&mut host, &mut app).await;
     eprintln!("idle");
     tokio::time::sleep(Duration::from_secs(2)).await;
-}
-
-#[test]
-#[ignore = "requires an audio output, GPU and synthetic cache fixtures"]
-fn memory_playback() {
-    let cache = AudioCache::new(std::env::var("RUSTIFY_RAM_DIR").unwrap(), 512 << 20);
-    let rt = tokio::runtime::Runtime::new().unwrap();
-    let session = rt.block_on(AuthSession::from_default()).ok().unwrap();
-    let player = Player::spawn_with(session, cache.clone());
-    player.set_auto_advance(false);
-    player.set_volume(0.);
-    let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
-    wait(400);
-    for (name, duration_ms) in [
-        ("normal", 240000),
-        ("vorbis", 240000),
-        ("large", 420000),
-        ("normal", 240000),
-    ] {
-        assert!(cache.dir().join(format!("{name}.ogg")).is_file());
-        eprintln!("start {name}");
-        player.play_track(Track {
-            uri: format!("spotify:track:{name}"),
-            duration_ms,
-            playable: true,
-            ..Default::default()
-        });
-        let until = Instant::now() + Duration::from_secs(30);
-        while player.snapshot().position_ms < 220 {
-            assert!(player.snapshot().error.is_none() && Instant::now() < until);
-            wait(25);
-        }
-        eprintln!("playing {name}");
-        wait(700);
-        player.seek_ms(115000);
-        wait(750);
-        assert!((115150..117000).contains(&player.snapshot().position_ms));
-        player.toggle_pause();
-        wait(400);
-        assert!(player.snapshot().paused);
-        player.toggle_pause();
-        wait(200);
-        player.stop();
-        wait(500);
-        eprintln!("stopped {name}");
-    }
-    struct Gallery(Art, usize);
-    impl App for Gallery {
-        fn update(&mut self, ctx: &mut Context, _: &FrameInfo) {
-            for _ in 0..4 {
-                self.0.insert(
-                    ctx,
-                    self.1.to_string(),
-                    Ok((
-                        600,
-                        600,
-                        vec![160; 600 * 600 * 4],
-                        0,
-                        vec![160; 80 * 80 * 4],
-                    )),
-                );
-                self.1 += 1;
-            }
-        }
-    }
-    let mut host = rust_glass::headless::Headless::new(1100, 760, 1.).unwrap();
-    let mut app = Gallery(Art::default(), 0);
-    eprintln!("gallery");
-    for _ in 0..50 {
-        host.step(&mut app, 0.04, &[]);
-    }
-    wait(600);
-    eprintln!("end");
-    drop(host);
-    player.set_repeat(RepeatMode::Track);
-    player.set_auto_advance(true);
-    for (name, duration_ms) in [("vorbis", 240000), ("normal", 240000), ("large", 420000)] {
-        eprintln!("repeat {name}");
-        let serial = player.snapshot().finished_serial;
-        player.play_track(Track {
-            uri: format!("spotify:track:{name}"),
-            duration_ms,
-            playable: true,
-            ..Default::default()
-        });
-        player.seek_ms(duration_ms - 350);
-        let until = Instant::now() + Duration::from_secs(5);
-        loop {
-            let state = player.snapshot();
-            if state.finished_serial > serial && (150..2000).contains(&state.position_ms) {
-                assert_eq!(state.finished_serial, serial + 1);
-                break;
-            }
-            assert!(
-                state.error.is_none() && Instant::now() < until,
-                "repeat failed: {name}, pos={}, loops={}",
-                state.position_ms,
-                state.finished_serial - serial
-            );
-            wait(25);
-        }
-        player.stop();
-        wait(350);
-    }
-    player.set_auto_advance(false);
-    let mp3 = std::fs::read(cache.dir().join("local.mp3")).unwrap();
-    player.play_track(Track {
-        narration: Some(rustify_core::dj::Clip::from_mp3(mp3, "Test".into())),
-        duration_ms: 5000,
-        playable: true,
-        ..Default::default()
-    });
-    wait(700);
-    let state = player.snapshot();
-    assert!(state.is_playing() && state.position_ms > 200 && state.dj_level > 0.);
-    player.stop();
 }
 
 #[tokio::test(flavor = "multi_thread")]

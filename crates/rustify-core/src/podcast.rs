@@ -1,8 +1,6 @@
 //! Podcast shows and episodes metadata (web-player GraphQL).
 //!
-//! Audio episodes are playable through the existing PlayPlay Ogg path
-//! (`extended-metadata` exposes Ogg 96 kbps for episodes on free accounts).
-//! Video-only episodes remain Widevine/MP4 territory.
+//! Audio episodes are played by Spotify Soloist, like tracks.
 
 use crate::catalog::{
     deep_color, image_set_from_sources, AlbumRef, ArtistRef, ImageSet, Track,

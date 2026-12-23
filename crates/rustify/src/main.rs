@@ -27,7 +27,6 @@ mod changes;
 mod library;
 mod menus;
 mod native;
-mod offline;
 mod pages;
 mod playback;
 mod session;
@@ -50,11 +49,10 @@ use rustify_core::{
     actions, canvas,
     catalog::*,
     discord,
-    downloads::{canonical_uri, OfflineManifest, OfflinePlaylist},
     local_files, login, lyrics,
     podcast::{self, ShowPage},
     user_data::{self, Preferences},
-    ApiClient, AudioCache, AuthSession, Pathfinder, SpClient, SpotifyError,
+    ApiClient, AuthSession, Pathfinder, SpClient, SpotifyError,
 };
 use rustify_player::{Player, PlayerCommand, PlayerState, RepeatMode, EQ_BANDS, EQ_MAX_DB};
 use std::{
@@ -64,7 +62,7 @@ use std::{
     time::{Duration, Instant},
 };
 use ui_kit::*;
-use worker::{DownloadOutcome, Event, Jobs};
+use worker::{Event, Jobs};
 
 enum Auth {
     Checking,
@@ -760,8 +758,6 @@ struct Desk {
     local: Arc<PlayerState>,
     prefs: Preferences,
     extra: Extras,
-    downloads: OfflineManifest,
-    download: Option<offline::ActiveDownload>,
     presence: Option<discord::DiscordPresence>,
     route: Route,
     pages: Pages,

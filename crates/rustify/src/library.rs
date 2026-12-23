@@ -1011,20 +1011,6 @@ impl Desk {
             self.v.pane = Pane::AudioOutput;
             self.jobs.outputs()
         }
-        let b = self.setting(ui, tr("Streaming quality"));
-        let mut quality = self.extra.audio_quality.index();
-        let labels: Vec<&str> = AudioQuality::ALL.iter().map(|q| tr(q.label())).collect();
-        let picked = ui.in_rect("streaming-quality", b, |ui| {
-            ComboBox::new(&mut quality, &labels)
-                .width(b.width())
-                .max_height(220.)
-                .show(ui)
-        });
-        if picked {
-            self.extra.audio_quality = AudioQuality::from_index(quality);
-            rustify_core::spclient::set_audio_quality(self.extra.audio_quality);
-            self.save();
-        }
         let format = &self.audio.format_label;
         let badge = playback::stream_badge(format).filter(|_| self.audio.now_playing.is_some());
         let display_format = playback::localized_format(format);
@@ -1048,7 +1034,7 @@ impl Desk {
         } else {
             para(
                 ui,
-                tr("Auto picks the best quality available. Lossless prefers FLAC and falls back to 320 kbps; requires Spotify Premium."),
+                tr("Spotify Soloist picks the best quality your account allows."),
             );
         }
         self.equalizer(ui);
@@ -1297,21 +1283,6 @@ impl Desk {
             tr("Uses the Rustify Discord application. The GitHub button is visible to other viewers; Discord hides it from your own profile."),
         );
         group(ui, tr("Storage"));
-        let a = self.setting(ui, tr("Cache limit after restart"));
-        let limits = [128, 256, 512, 1024, 2048];
-        let mut i = limits
-            .iter()
-            .position(|v| *v == self.prefs.audio_cache_limit_mb)
-            .unwrap_or(2);
-        if ui
-            .in_rect("limit", a, |ui| {
-                ui.add(Segmented::new(&mut i, &["128", "256", "512", "1G", "2G"]).width(a.width()))
-            })
-            .changed()
-        {
-            self.prefs.audio_cache_limit_mb = limits[i];
-            self.save()
-        }
         ui.horizontal(|ui| {
             let size = (self.v.cache_bytes.unwrap_or(0) / 1048576).to_string();
             if action(
@@ -1340,7 +1311,6 @@ impl Desk {
             &[("version", updater::CURRENT_VERSION)],
         );
         para(ui, &about);
-        para(ui, tr("PlayPlay resources by SpotiRip-Lossless, CC BY-NC-SA 4.0."));
         let u = row(ui, 42.);
         text(ui, sub(u, 0., 0., u.width() - 200., 42.), &debug_info::build(), 14., Weight::Medium, MUTED);
         if pill(ui, "copy-debug-info", sub(u, u.width() - 176., 2., 176., 38.), tr("Copy debug info"), Some(Icon::Copy), false) {
@@ -1377,7 +1347,7 @@ impl Desk {
         crate::setup::portable_action(ui, &mut self.setup_child);
         ui.hyperlink(
             tr("View license"),
-            "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+            "https://github.com/r1pperI/rustify/blob/main/LICENSE",
         );
     }
     /// The interface size: a line of stops, and above three of them how much fits a page then.

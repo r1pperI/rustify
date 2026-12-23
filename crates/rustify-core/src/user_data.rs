@@ -69,6 +69,29 @@ pub fn stable_device_id() -> String {
     .clone()
 }
 
+/// Deletes what earlier versions left behind: decrypted Spotify audio and the list of
+/// downloaded playlists. Only files of the old cache formats are touched.
+pub fn remove_decrypted_audio() {
+    let cache = std::env::var_os("RUSTIFY_CACHE").map_or_else(|| data_dir().join("cache"), PathBuf::from);
+    remove_decrypted_audio_in(&cache.join("audio"));
+    let _ = fs::remove_file(data_dir().join("downloads.json"));
+}
+
+fn remove_decrypted_audio_in(dir: &Path) {
+    for dir in [dir.join("pinned"), dir.to_path_buf()] {
+        for entry in fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if path.is_file() && [".ogg", ".fmt", ".ogg.tmp", ".fmt.tmp"].iter().any(|end| name.ends_with(end)) {
+                let _ = fs::remove_file(path);
+            }
+        }
+        // Fails while anything else is in there, as it should.
+        let _ = fs::remove_dir(dir);
+    }
+}
+
 pub fn liked_path() -> PathBuf {
     data_dir().join("liked.json")
 }
@@ -109,8 +132,6 @@ pub struct Preferences {
     /// "off" | "context" | "track"
     pub repeat: String,
     pub auto_advance: bool,
-    /// Maximum size of the decrypted audio cache in MiB.
-    pub audio_cache_limit_mb: u64,
     pub last_context_uri: String,
     pub last_context_label: String,
     pub last_track_uri: String,
@@ -129,7 +150,6 @@ impl Default for Preferences {
             shuffle: false,
             repeat: "off".into(),
             auto_advance: true,
-            audio_cache_limit_mb: 512,
             last_context_uri: String::new(),
             last_context_label: String::new(),
             last_track_uri: String::new(),
@@ -192,6 +212,24 @@ mod tests {
         assert_eq!(loaded.len(), 1);
         assert_eq!(loaded[0].uri, "spotify:track:a");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn old_decrypted_audio_goes_and_other_files_stay() {
+        let dir = std::env::temp_dir().join(format!("rustify-old-audio-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let pinned = dir.join("pinned");
+        fs::create_dir_all(&pinned).unwrap();
+        for path in [dir.join("a.auto.ogg"), dir.join("a.auto.fmt"), pinned.join("b.ogg"), pinned.join("b.ogg.tmp"), dir.join("notes.txt")] {
+            fs::write(path, "x").unwrap();
+        }
+        remove_decrypted_audio_in(&dir);
+        assert!(!pinned.exists());
+        let left: Vec<_> = fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name()).collect();
+        assert_eq!(left, ["notes.txt"]);
+        fs::remove_file(dir.join("notes.txt")).unwrap();
+        remove_decrypted_audio_in(&dir);
+        assert!(!dir.exists());
     }
 
     #[test]
