@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="Home and lyrics. The names in the picture are made up" width="100%">
+  <img src="docs/screenshots/home.png" alt="Home. The names in the picture are made up" width="100%">
 </p>
 
 Rustify has its own interface and does not need the Spotify app on your PC. [Spotify Soloist](https://developer.spotify.com/documentation/soloist), Spotify's small player without a window, fetches and plays the music in the background, and Rustify controls it. Rustify does not decrypt Spotify's files.
@@ -70,6 +70,7 @@ Every build of Soloist works for 90 days. Rustify gets a new one 14 days before 
 - Music files from your computer
 - The Rustify look in black and orange, and also Windows 11 (on Windows only), Spotify and Liquid Glass, chosen on the first start and in Settings
 - A volume slider with fine steps where it is quiet
+- Scrolling with the pressed mouse wheel
 - Mini player, media keys and headphone controls
 - Canvas videos and Discord Rich Presence
 - Spotify DJ for accounts that have it, with **Skip speech** and **Auto-skip voice**
@@ -77,7 +78,7 @@ Every build of Soloist works for 90 days. Rustify gets a new one 14 days before 
 - Ukrainian, English, Russian, Polish, German and Spanish
 
 <p align="center">
-  <img src="docs/screenshots/playlist.png" alt="A playlist. The names in the picture are made up" width="100%">
+  <img src="docs/screenshots/playlist.png" alt="A playlist and lyrics. The names in the picture are made up" width="100%">
 </p>
 
 To save power, Rustify draws 30 frames per second in the background. Settings can limit it further.
