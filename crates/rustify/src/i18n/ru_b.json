@@ -590,5 +590,18 @@
  "The look of Rustify itself, in black and orange.": "Собственный вид Rustify в чёрном и оранжевом.",
  "Mix of the day": "Микс дня",
  "For you": "Для тебя",
- "See all": "Все"
+ "See all": "Все",
+ "Rustify {version} is available": "Доступен Rustify {version}",
+ "One press, and Rustify gets it and restarts.": "Нажмите кнопку: Rustify скачает его и перезапустится.",
+ "Rustify restarts by itself in a moment.": "Rustify скоро перезапустится сам.",
+ "Later": "Позже",
+ "Updates": "Обновления",
+ "Download page": "Страница загрузки",
+ "Check for updates": "Проверить обновления",
+ "Checking for updates…": "Проверяю обновления…",
+ "Rustify is up to date.": "У вас последняя версия Rustify.",
+ "Couldn’t check for updates. Try again later.": "Не удалось проверить обновления. Попробуйте позже.",
+ "The update couldn’t be downloaded. Check the internet connection and try again.": "Не удалось скачать обновление. Проверьте интернет и попробуйте снова.",
+ "The download is damaged, so Rustify didn’t install it. Try again later.": "Файл скачался с ошибкой, поэтому Rustify его не установил. Попробуйте позже.",
+ "Rustify can’t replace itself in its folder. Get the new version from the download page.": "Rustify не может заменить себя в своей папке. Скачайте новую версию со страницы загрузки."
 }

@@ -44,7 +44,7 @@ pub async fn install(installed: Option<PathBuf>, progress: impl Fn(f32)) -> Resu
         .map_err(|_| Failure::Folder)?
 }
 
-async fn download(url: &str, progress: impl Fn(f32)) -> Result<Vec<u8>, Failure> {
+pub(crate) async fn download(url: &str, progress: impl Fn(f32)) -> Result<Vec<u8>, Failure> {
     let failed = |_: reqwest::Error| Failure::Download;
     let client = reqwest::Client::builder()
         .https_only(true)

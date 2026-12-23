@@ -500,6 +500,51 @@ async fn brand_controls() {
         w.save(&format!("own-46-settings-{n}"));
     }
 }
+/// The menu under the name, and the card and the line of a new version in every look.
+#[cfg(windows)]
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
+async fn account_menu_and_update_card() {
+    let mut w = Walk::playing((1586, 992)).await;
+    w.app.0.set_skin(&mut w.host.ctx, Skin::Rustify);
+    w.go(Route::home()).await;
+    w.click("Mira");
+    w.wait().await;
+    w.save("up-1-account");
+    w.click("Recents");
+    w.wait().await;
+    assert!(w.desk().route == Route::Recents(0));
+    w.save("up-0-not-home");
+    w.click("Home");
+    w.wait().await;
+    assert!(w.desk().route == Route::home(), "the emblem leads home");
+    w.desk().pretend_update(br#"{"tag_name":"v9.0.0","assets":[{"name":"Rustify-9.0.0-windows-x86_64.exe","size":3,"digest":"sha256:00","browser_download_url":"https://github.com/r1pperI/rustify/releases/download/v9.0.0/Rustify-9.0.0-windows-x86_64.exe"}]}"#);
+    for (skin, name) in [(Skin::Rustify, "own"), (Skin::Windows, "win"), (Skin::Spotify, "sp"), (Skin::Glass, "glass")] {
+        w.app.0.set_skin(&mut w.host.ctx, skin);
+        w.go(Route::home()).await;
+        w.wait().await;
+        w.top("Update");
+        w.save(&format!("up-2-{name}"));
+    }
+    w.click("Later");
+    w.wait().await;
+    assert!(!w.host.ctx.access_nodes().iter().any(|n| n.label == "Update"), "Later closes the card");
+    w.go(Route::Settings).await;
+    for n in 0..12 {
+        if w.top("Copy debug info").y < 800. {
+            break;
+        }
+        assert!(n < 11, "the settings end with the version");
+        w.at(vec2(900., 500.));
+        w.events(&[E::Scroll(vec2(0., -640.))]);
+        w.wait().await;
+    }
+    w.top("Update");
+    w.save("up-3-settings");
+    w.app.0.set_skin(&mut w.host.ctx, Skin::Rustify);
+    w.wait().await;
+    w.save("up-3-settings-own");
+}
 /// Menus, fields and switches in the shapes of Windows, and the controls of its title bar.
 #[cfg(windows)]
 #[tokio::test(flavor = "multi_thread")]

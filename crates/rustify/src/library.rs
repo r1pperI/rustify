@@ -1339,6 +1339,7 @@ impl Desk {
         );
         para(ui, &about);
         para(ui, BY);
+        self.update_setting(ui);
         let u = row(ui, 42.);
         text(ui, sub(u, 0., 0., u.width() - 200., 42.), &debug_info::build(), 14., Weight::Medium, MUTED);
         if pill(ui, "copy-debug-info", sub(u, u.width() - 176., 2., 176., 38.), tr("Copy debug info"), Some(Icon::Copy), false) {

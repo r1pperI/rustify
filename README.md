@@ -101,7 +101,7 @@ Discord then shows the title, artist and progress. A click on the title or cover
 ## Install, update and remove
 
 - **Setup** uses `%LOCALAPPDATA%\Programs\Rustify` unless you choose another drive or folder. A portable copy can install itself through **Settings → Install Rustify**.
-- **Rustify does not update itself.** Download a new version and install it over the old one. Your settings, key and sign-in stay.
+- **Rustify offers new versions itself.** Press Update, and it gets the new version from this repository, checks the file and restarts. Settings, About Rustify has a button to check at once. Version 0.2.2 and older can’t do that: install a new version over them once. Your settings, key and sign-in stay.
 - **To remove it,** open **Installed apps** in Windows. Your data stays in `%LOCALAPPDATA%\rustify`. To delete the sign-in and the key too, first press **Sign out** and **Remove** in Rustify's settings.
 
 ## Data and privacy

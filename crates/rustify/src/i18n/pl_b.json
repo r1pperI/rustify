@@ -590,5 +590,18 @@
  "The look of Rustify itself, in black and orange.": "Własny wygląd Rustify w czerni i pomarańczu.",
  "Mix of the day": "Miks dnia",
  "For you": "Dla ciebie",
- "See all": "Wszystkie"
+ "See all": "Wszystkie",
+ "Rustify {version} is available": "Dostępny jest Rustify {version}",
+ "One press, and Rustify gets it and restarts.": "Jedno kliknięcie, a Rustify pobierze go i uruchomi się ponownie.",
+ "Rustify restarts by itself in a moment.": "Rustify za chwilę sam uruchomi się ponownie.",
+ "Later": "Później",
+ "Updates": "Aktualizacje",
+ "Download page": "Strona pobierania",
+ "Check for updates": "Sprawdź aktualizacje",
+ "Checking for updates…": "Sprawdzanie aktualizacji…",
+ "Rustify is up to date.": "Masz najnowszą wersję Rustify.",
+ "Couldn’t check for updates. Try again later.": "Nie udało się sprawdzić aktualizacji. Spróbuj później.",
+ "The update couldn’t be downloaded. Check the internet connection and try again.": "Nie udało się pobrać aktualizacji. Sprawdź połączenie z internetem i spróbuj ponownie.",
+ "The download is damaged, so Rustify didn’t install it. Try again later.": "Pobrany plik jest uszkodzony, więc Rustify go nie zainstalował. Spróbuj później.",
+ "Rustify can’t replace itself in its folder. Get the new version from the download page.": "Rustify nie może zastąpić się w swoim folderze. Pobierz nową wersję ze strony pobierania."
 }

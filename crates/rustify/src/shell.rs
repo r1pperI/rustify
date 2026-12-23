@@ -484,6 +484,7 @@ impl Desk {
     }
     /// Menus, dialogs and the DJ, above whatever the layout has drawn.
     fn overlays(&mut self, ctx: &mut Context, show_news: bool) {
+        self.update_card(ctx);
         self.dj_panel(ctx);
         self.menu(ctx);
         self.credits_modal(ctx);
@@ -507,6 +508,7 @@ impl Desk {
         lang_alpha: f32,
         lang_slide: f32,
     ) {
+        self.v.page_area = body;
         let p = self.pages.get(&self.route).cloned();
         if let Some(m) = self.v.cover_morph.clone() {
             let ready = p.is_some();

@@ -663,6 +663,8 @@ pub struct View {
     pub chips: Vec<HomeChip>,
     /// Glass that floats over the page: the player, and the search field of the rail.
     pub floating: [Rect; 2],
+    /// Where the page is.
+    pub page_area: Rect,
     /// How far the page is scrolled.
     pub page_scroll: f32,
     /// The line of buttons in the head of a list, where the Spotify version puts its sort order.

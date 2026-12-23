@@ -21,6 +21,9 @@ pub enum Event {
     PickedSoloist(Option<String>),
     SoloistLoading(u32),
     SoloistInstalled(Result<PathBuf, rustify_core::soloist_install::Failure>),
+    UpdateFound(Result<Option<rustify_core::update::Release>, rustify_core::soloist_install::Failure>),
+    UpdateLoading(u32),
+    UpdateReady(Result<rustify_core::update::Swapped, rustify_core::soloist_install::Failure>),
     Scanned(bool),
     Cache(Option<u64>),
     ArtistYear(String, Option<u32>),
@@ -307,6 +310,25 @@ impl Jobs {
             })
             .await;
             j.send(Event::SoloistInstalled(result));
+        });
+    }
+    pub fn look_for_update(&self) {
+        let j = self.clone();
+        tokio::spawn(async move { j.send(Event::UpdateFound(rustify_core::update::latest().await)) });
+    }
+    pub fn get_update(&self, release: rustify_core::update::Release) {
+        let j = self.clone();
+        tokio::spawn(async move {
+            let shown = std::cell::Cell::new(0);
+            let progress = j.clone();
+            let result = rustify_core::update::install(&release, move |part| {
+                let percent = (part * 100.) as u32;
+                if shown.replace(percent) != percent {
+                    progress.send(Event::UpdateLoading(percent))
+                }
+            })
+            .await;
+            j.send(Event::UpdateReady(result));
         });
     }
     pub fn cache(&self, clear: bool) {

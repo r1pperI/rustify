@@ -30,6 +30,7 @@ mod library;
 mod menus;
 mod native;
 mod news;
+mod updates;
 mod pages;
 mod playback;
 mod session;
@@ -611,8 +612,9 @@ impl App for Rustify {
         }
     }
     fn close_requested(&mut self, ctx: &mut Context) -> bool {
+        let leaving = tray::exiting() || self.desk.as_ref().is_some_and(|d| d.updates.leaving);
         if self.mini.active()
-            && !tray::exiting()
+            && !leaving
         {
             if let Some(w) = self.window.as_deref() { self.mini.exit(w); }
             if let Some(d) = self.desk.as_mut() {
@@ -626,7 +628,7 @@ impl App for Rustify {
         let minimize = self.desk.as_ref().is_none_or(|d| {
             d.extra.close_behavior == CloseBehavior::MinimizeToTray
         });
-        if tray::enabled() && !tray::exiting() && minimize {
+        if tray::enabled() && !leaving && minimize {
             ctx.hide_window();
             tray::set_visible(false);
             return false;
@@ -782,6 +784,7 @@ struct Desk {
     movie: playback::Movie,
     mixer: mixer::Mixer,
     news: Option<news::News>,
+    updates: updates::Updates,
     v: View,
     look: Look,
     #[cfg(feature = "lab")]

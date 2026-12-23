@@ -294,6 +294,7 @@ impl Desk {
             movie: Default::default(),
             mixer: Default::default(),
             news: news::News::startup(),
+            updates: Default::default(),
             v: View::default(),
             #[cfg(not(feature = "lab"))]
             look: Look::of(skin),
@@ -1554,6 +1555,7 @@ impl Desk {
         let local = lab::pretend(ctx, &mut self.v, local);
         self.local = local.clone();
         self.soloist_tick(ctx);
+        self.updates_tick();
         self.mix_tick();
         let remote_id = self.active_remote_id(local.as_ref());
         if remote_id.is_some() && self.v.connect_remote.is_empty() && local.ab_repeat != rustify_player::AbRepeat::Off {
@@ -1818,6 +1820,9 @@ impl Desk {
                 Event::PickedSoloist(Some(path)) => self.soloist_picked(path),
                 Event::SoloistLoading(percent) => self.v.soloist.loading = Some(percent),
                 Event::SoloistInstalled(result) => self.soloist_installed(result),
+                Event::UpdateFound(result) => self.updates.found(result),
+                Event::UpdateLoading(percent) => self.updates.progress(percent),
+                Event::UpdateReady(result) => self.update_ready(ctx, result),
                 Event::Scanned(ok) => {
                     self.v.scanning = false;
                     if std::mem::take(&mut self.v.rescan) {

@@ -19,6 +19,7 @@ pub mod soloist;
 pub mod soloist_install;
 pub mod spclient;
 pub mod time_zone;
+pub mod update;
 pub mod user_data;
 mod proto;
 
