@@ -1295,7 +1295,7 @@ impl Desk {
     pub fn over(&self, ui: &Ui, a: Rect) -> bool {
         let above = |p| {
             self.v.menu.is_some()
-                || [Self::sort_id(), Self::more_id()].iter().any(|id| ui.ctx.popup_open(*id))
+                || [Self::sort_id(), Self::more_id(), Self::account_id()].iter().any(|id| ui.ctx.popup_open(*id))
                 || self.v.search_history_open
                 || self.v.floating.iter().any(|r| r.contains(p))
                 || self.dj.open && self.dj.bounds.contains(p)

@@ -136,9 +136,9 @@ impl Desk {
         let end = a.width() - if cfg!(windows) { chrome::BUTTONS + 10. } else { 16. };
         let start = from + 12.;
         let field_x = start + 84.;
-        let name = match self.pages.get(&Route::Profile).map(AsRef::as_ref) {
-            Some(Page::Profile(p)) => [&p.display_name, &p.username].into_iter().find(|n| !n.is_empty()).cloned(),
-            _ => None,
+        let (name, uri) = match self.pages.get(&Route::Profile).map(AsRef::as_ref) {
+            Some(Page::Profile(p)) => ([&p.display_name, &p.username].into_iter().find(|n| !n.is_empty()).cloned(), p.uri.clone()),
+            _ => (None, String::new()),
         };
         let named = name.filter(|_| end - field_x >= 560.);
         let name_w = named.as_ref().map_or(0., |n| ctx.measure(n, 14.5, Weight::Semibold).x.min(150.) + 34.);
@@ -149,6 +149,11 @@ impl Desk {
         let live = shown > 0.5;
         let holes = [(start, field_x + field), (end - tools, end), (0., 0.)];
         chrome::title_bar(if live { a.height() } else { 48. }, if live { holes } else { [(0., 0.); 3] });
+        let account = Self::account_id();
+        let b = sub(a, end - me, 13., me, 36.);
+        if ctx.popup_open(account) && (named.is_none() || !live) {
+            ctx.set_popup(account, false)
+        }
         if shown < 0.001 {
             return;
         }
@@ -161,14 +166,13 @@ impl Desk {
                 self.search_box(ui, field, if field > 260. { tr("What do you want to play?") } else { tr("Search") });
                 ui.ctx.theme.control_height = usual
             });
-            let b = sub(a, end - me, 13., me, 36.);
             if let Some(name) = &named {
                 let (r, h) = hit(ui, "my-name", sub(b, 40., 0., name_w, 36.), name);
                 let c = text_color().lerp(accent_color(), h);
                 text(ui, sub(b, 46., 0., name_w - 32., 36.), name, 14.5, Weight::Semibold, c);
                 ui.painter().icon(vec2(b.right() - 12., b.center().y), 16., Icon::ChevronDown, muted_color().lerp(text_color(), h));
-                if r.clicked() && self.route != Route::Settings {
-                    self.go(Route::Settings)
+                if r.clicked() {
+                    ui.ctx.toggle_popup(account)
                 }
             }
             self.me(ui, sub(b, 0., 0., 36., 36.));
@@ -181,7 +185,35 @@ impl Desk {
             if cfg!(windows) {
                 ui.painter().fill(sub(a, end + 5., 20., 1., 22.), 0., LINE)
             }
-        })
+        });
+        self.account_menu(ctx, account, b, uri)
+    }
+    pub fn account_id() -> Id {
+        Id::new("account-menu")
+    }
+    /// What opens under the name of the listener.
+    fn account_menu(&mut self, ctx: &mut Context, id: Id, anchor: Rect, uri: String) {
+        let (mut to, mut leave) = (None, false);
+        // Below the name, which stays in sight.
+        let at = vec2(anchor.right() - 216., anchor.bottom() + 8.);
+        rust_glass::widgets::popup::popup_at(ctx, id, anchor, Some(at), 216., |ui| {
+            let places = [(Icon::User, "Profile", Route::User(uri)), (Icon::Clock, "Recents", Route::Recents(0)), (Icon::Gear, "Settings", Route::Settings)];
+            for (i, label, route) in places {
+                if ui.add(MenuItem::new(tr(label)).icon(i)).clicked() {
+                    to = Some(route)
+                }
+            }
+            leave = ui.add(MenuItem::new(tr("Sign out")).icon(Icon::Close)).clicked()
+        });
+        if to.is_some() || leave {
+            ctx.set_popup(id, false)
+        }
+        if let Some(route) = to {
+            self.visit(route)
+        }
+        if leave {
+            self.popup(ctx, Menu::Logout)
+        }
     }
     fn sidebar(&mut self, ui: &mut Ui, words: bool) {
         let a = ui.available();
@@ -189,9 +221,21 @@ impl Desk {
         let mut y = if self.v.fullscreen { 12. } else { 16. };
         let z = if words { 46. } else { 42. };
         let round = sub(a, if words { 14. } else { (a.width() - z) * 0.5 }, y, z, z);
-        ui.painter().image(round, 0., logo, UV, WHITE);
+        // The emblem leads home, and is larger there.
+        let home = matches!(self.route, Route::Home(_));
+        let (r, h) = hit(ui, "home", if words { sub(a, 10., y - 4., a.width() - 20., z + 8.) } else { round }, tr("Home"));
+        let d = press(ui, &r);
+        let t = ui.ctx.animate_bool(r.id.with("on"), home, Tuning::SMOOTH);
+        let face = round.expand(3.5 * t + 1.5 * h * (1. - t) - 1.5 * d);
+        ui.painter().image(face, 0., logo, UV, WHITE);
         // The black circle of the logo would be lost on black.
-        ui.painter().stroke(round, Corner::Capsule, 1., Color::white(0.17));
+        ui.painter().stroke(face, Corner::Capsule, 1. + 0.5 * t, Color::white(0.17 + 0.2 * h).lerp(accent_color(), t));
+        if r.hovered && !words {
+            beside(ui, r.id, round, tr("Home"))
+        }
+        if r.clicked() {
+            self.visit(Route::home())
+        }
         if words {
             let l = display(ui, "RUSTIFY", vec2((a.width() - 86.).max(60.), z), 33.);
             ui.painter().text(vec2(a.left() + 71., (a.top() + y + (z - l.size.y) * 0.5 - 7.).round()), &l, text_color());
@@ -199,7 +243,6 @@ impl Desk {
         }
         y += z + 14.;
         let places = [
-            (Icon::Home, "Home", Route::home(), matches!(self.route, Route::Home(_))),
             (Icon::Library, "Library", Route::library(), matches!(self.route, Route::Library(_))),
             (Icon::Heart, "Liked Songs", Route::item(LIKED), self.route == Route::item(LIKED)),
             (Icon::Folder, "Local files", Route::Files, self.route == Route::Files),
