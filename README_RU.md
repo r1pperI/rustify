@@ -5,6 +5,8 @@
 <h1 align="center">Rustify</h1>
 
 <p align="center">
+  <a href="README_UK.md">Українська</a>
+  &nbsp;·&nbsp;
   <a href="README.md">English</a>
   &nbsp;·&nbsp;
   <strong>Русский</strong>
@@ -15,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/r1pperI/rustify/actions/workflows/test.yml"><img src="https://github.com/r1pperI/rustify/actions/workflows/test.yml/badge.svg?branch=soloist-engine" alt="Сборка для Windows"></a>
+  <a href="https://github.com/r1pperI/rustify/actions/workflows/test.yml"><img src="https://github.com/r1pperI/rustify/actions/workflows/test.yml/badge.svg?branch=main" alt="Сборка для Windows"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20x64-5A67D8?style=flat-square" alt="Платформа: Windows x64">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/r1pperI/rustify?style=flat-square" alt="Лицензия MIT"></a>
 </p>
@@ -70,7 +72,7 @@
 - Видео Canvas и Discord Rich Presence
 - Spotify DJ для аккаунтов, где он доступен: реплики можно пропускать по одной или все сразу
 - [Spotify Connect](#spotify-connect-бета) для управления другими устройствами
-- Русский, английский, немецкий, польский и испанский языки
+- Украинский, английский, русский, польский, немецкий и испанский языки
 
 <p align="center">
   <img src="docs/screenshots/playlist.png" alt="Плейлист. Названия на снимке выдуманы" width="100%">

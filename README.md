@@ -5,6 +5,8 @@
 <h1 align="center">Rustify</h1>
 
 <p align="center">
+  <a href="README_UK.md">Українська</a>
+  &nbsp;·&nbsp;
   <strong>English</strong>
   &nbsp;·&nbsp;
   <a href="README_RU.md">Русский</a>
@@ -15,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/r1pperI/rustify/actions/workflows/test.yml"><img src="https://github.com/r1pperI/rustify/actions/workflows/test.yml/badge.svg?branch=soloist-engine" alt="Windows build"></a>
+  <a href="https://github.com/r1pperI/rustify/actions/workflows/test.yml"><img src="https://github.com/r1pperI/rustify/actions/workflows/test.yml/badge.svg?branch=main" alt="Windows build"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20x64-5A67D8?style=flat-square" alt="Platform: Windows x64">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/r1pperI/rustify?style=flat-square" alt="MIT license"></a>
 </p>
@@ -70,7 +72,7 @@ Every build of Soloist works for 90 days. Rustify gets a new one 14 days before 
 - Canvas videos and Discord Rich Presence
 - Spotify DJ for accounts that have it, with **Skip speech** and **Auto-skip voice**
 - [Spotify Connect](#spotify-connect-beta) to control your other devices
-- English, Russian, German, Polish and Spanish
+- Ukrainian, English, Russian, Polish, German and Spanish
 
 <p align="center">
   <img src="docs/screenshots/playlist.png" alt="A playlist. The names in the picture are made up" width="100%">
