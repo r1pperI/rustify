@@ -16,6 +16,7 @@ pub mod mix;
 pub mod pathfinder;
 pub mod podcast;
 pub mod soloist;
+pub mod soloist_install;
 pub mod spclient;
 pub mod time_zone;
 pub mod user_data;

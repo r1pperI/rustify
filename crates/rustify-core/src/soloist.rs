@@ -8,11 +8,8 @@ use crate::user_data;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
-/// Where the listener creates the key, and where Soloist itself comes from.
+/// Where the listener creates the key.
 pub const KEY_PAGE: &str = "https://developer.spotify.com/dashboard/soloist";
-pub const DOWNLOAD_PAGE: &str =
-    "https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates";
-
 pub const PROGRAM: &str = if cfg!(windows) { "soloist.exe" } else { "soloist" };
 
 /// The key, wiped from memory when dropped and hidden from debug output.
@@ -109,7 +106,12 @@ pub fn is_program(path: &Path) -> bool {
     path.file_name().is_some_and(|n| n.eq_ignore_ascii_case(PROGRAM)) && path.is_file()
 }
 
-/// Soloist where the listener unpacked it: the chosen file, or one next to Rustify.
+/// Where Rustify installs Soloist when there is none yet.
+pub fn own_program() -> PathBuf {
+    user_data::data_dir().join("soloist").join(PROGRAM)
+}
+
+/// The chosen Soloist, or one next to Rustify, or the one Rustify installed.
 pub fn find_program(chosen: &str) -> Option<PathBuf> {
     let path = PathBuf::from(chosen);
     if is_program(&path) {
@@ -117,7 +119,7 @@ pub fn find_program(chosen: &str) -> Option<PathBuf> {
     }
     let exe = std::env::current_exe().ok()?;
     let dir = exe.parent()?;
-    [dir.join(PROGRAM), dir.join("soloist").join(PROGRAM)].into_iter().find(|p| p.is_file())
+    [dir.join(PROGRAM), dir.join("soloist").join(PROGRAM), own_program()].into_iter().find(|p| p.is_file())
 }
 
 /// The folder for Soloist's own data. It is next to `soloist.exe`, so that its cache stays on the
