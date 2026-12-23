@@ -1,0 +1,37 @@
+name: Mac check
+on: push
+jobs:
+  live:
+    runs-on: macos-15
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --features rustify/lab --no-run
+      - name: Soloist
+        if: always()
+        run: |
+          say() { printf '::notice title=%s::' "$1"; tail -c 1800 | sed 's/%/%25/g' | tr '\n' '~' | sed 's/~/%0A/g'; echo; }
+          cargo test -p rustify-core -- --ignored --nocapture live_install real_keychain 2>&1 | tail -25 | say install
+          mkdir -p /tmp/s && curl -s https://soloist-builds.spotifycdn.com/soloist_release_osx_arm64.tar.gz | tar xz -C /tmp/s
+          /tmp/s/soloist --version 2>&1 | say version
+          SOLOIST_PROGRAM=/tmp/s/soloist cargo test -p rustify-player -- --ignored --nocapture live_start 2>&1 | tail -25 | say start
+          { pgrep -l soloist || echo "no Soloist left"; } | say left
+      - name: Walk
+        if: always()
+        run: |
+          mkdir -p /tmp/shots
+          RUSTIFY_FIXTURE=1 LAB_OUT=/tmp/shots cargo test -p rustify --features rustify/lab -- --ignored --exact lab::walk::soloist_is_set_up > walk.log 2>&1 || true
+          printf '::notice title=walk::'; { ls /tmp/shots | head -30; tail -8 walk.log; } | tail -c 1800 | tr '\n' '~' | sed 's/~/%0A/g'; echo
+          f=$(ls /tmp/shots/*program* | head -1); sips -Z 620 -s format jpeg -s formatOptions 45 "$f" --out /tmp/a.jpg > /dev/null
+          base64 -i /tmp/a.jpg | tr -d '\n' | fold -w 4000 | head -9 | awk '{printf "::notice title=walk%02d::%s\n", NR, $0}'
+      - name: App
+        if: always()
+        run: |
+          cargo build --release -p rustify -p rustify-cli
+          bash scripts/package-macos.sh target/release/Rustify target/release/rustify-cli
+          open -n dist/macos/Rustify.app; sleep 15; screencapture -x /tmp/b.png
+          sips -Z 620 -s format jpeg -s formatOptions 45 /tmp/b.png --out /tmp/b.jpg > /dev/null
+          printf '::notice title=app::'; { pgrep -lx Rustify; ls -l dist/macos; cat "$HOME/Library/Application Support/rustify/startup-error.log" 2>/dev/null; } | tr '\n' '~' | sed 's/~/%0A/g'; echo
+          base64 -i /tmp/b.jpg | tr -d '\n' | fold -w 4000 | head -9 | awk '{printf "::notice title=app%02d::%s\n", NR, $0}'
