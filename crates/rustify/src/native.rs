@@ -56,20 +56,7 @@ pub fn pick_folder() -> Option<String> {
 
 #[cfg(target_os = "macos")]
 pub fn pick_folder() -> Option<String> {
-    use std::process::Command;
-    let script = format!(
-        r#"POSIX path of (choose folder with prompt "{}")"#,
-        crate::i18n::tr("Choose a music folder")
-    );
-    let out = Command::new("osascript")
-        .args(["-e", script.as_str()])
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    (!path.is_empty()).then_some(path)
+    choose("folder", crate::i18n::tr("Choose a music folder"))
 }
 
 #[cfg(not(windows))]
@@ -146,10 +133,30 @@ pub fn pick_soloist() -> Option<String> {
     pick_file(Some(w!("soloist.exe")))
 }
 
-/// Only Windows has a Soloist to choose.
-#[cfg(not(windows))]
+/// Other systems get Soloist from Rustify, or have none.
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn pick_soloist() -> Option<String> {
     None
+}
+
+#[cfg(target_os = "macos")]
+pub fn pick_soloist() -> Option<String> {
+    choose("file", crate::i18n::tr("Choose the file soloist.exe from the unpacked folder."))
+}
+
+/// Asks for a file or folder in a window of the system.
+#[cfg(target_os = "macos")]
+fn choose(what: &str, prompt: &str) -> Option<String> {
+    let prompt = prompt.replace(['\\', '"'], "");
+    let out = std::process::Command::new("osascript")
+        .args(["-e", &format!(r#"POSIX path of (choose {what} with prompt "{prompt}")"#)])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    (!path.is_empty()).then_some(path)
 }
 
 #[cfg(windows)]
@@ -205,17 +212,7 @@ pub fn pick_image() -> Option<String> {
 
 #[cfg(target_os = "macos")]
 pub fn pick_image() -> Option<String> {
-    use std::process::Command;
-    let script = r#"POSIX path of (choose file with prompt "Choose cover image")"#;
-    let out = Command::new("osascript")
-        .args(["-e", script])
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    (!path.is_empty()).then_some(path)
+    choose("file", crate::i18n::tr("Choose a cover image"))
 }
 
 #[cfg(windows)]

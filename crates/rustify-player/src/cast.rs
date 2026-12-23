@@ -223,8 +223,9 @@ enum Flow {
 
 impl Engine {
     pub(crate) fn configure_soloist(&mut self, restart: bool) {
-        // cpal's ids are those of WASAPI with the name of the host in front.
-        let output = self.output.as_deref().and_then(|id| id.strip_prefix("wasapi:")).map(str::to_owned);
+        // cpal's ids are those of the system with the name of the host in front.
+        let host = if cfg!(target_os = "macos") { "coreaudio:" } else { "wasapi:" };
+        let output = self.output.as_deref().and_then(|id| id.strip_prefix(host)).map(str::to_owned);
         let config = Some((self.link.program.clone(), output.clone()));
         if self.link.config == config && !restart {
             return;

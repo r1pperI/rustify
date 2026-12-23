@@ -113,13 +113,33 @@ impl Language {
 
 type Catalog = HashMap<String, String>;
 
+/// The texts are written for Windows. This names what a Mac has instead.
+fn for_mac(text: &str) -> String {
+    [("Windows", "macOS"), ("soloist.exe", "soloist"), ("Ctrl", "Cmd"), ("Strg", "Cmd")]
+        .iter()
+        .fold(text.to_owned(), |text, (pc, mac)| text.replace(pc, mac))
+}
+
+/// A keyboard shortcut as this system's keyboard names it.
+pub fn keys(shortcut: &str) -> String {
+    if cfg!(target_os = "macos") { for_mac(shortcut) } else { shortcut.to_owned() }
+}
+
 fn catalog(lang: Language) -> Option<&'static Catalog> {
     static UK: OnceLock<Catalog> = OnceLock::new();
     static RU: OnceLock<Catalog> = OnceLock::new();
     static PL: OnceLock<Catalog> = OnceLock::new();
     static DE: OnceLock<Catalog> = OnceLock::new();
     static ES: OnceLock<Catalog> = OnceLock::new();
+    static EN: OnceLock<Catalog> = OnceLock::new();
     let (cell, a, b) = match lang {
+        // The keys are the texts. Only those that read differently on a Mac need an entry.
+        Language::English if cfg!(target_os = "macos") => {
+            return Some(EN.get_or_init(|| {
+                let uk = catalog(Language::Ukrainian).expect("it has a catalog");
+                uk.keys().map(|k| (k.clone(), for_mac(k))).filter(|(k, v)| k != v).collect()
+            }))
+        }
         Language::English => return None,
         Language::Ukrainian => (&UK, include_str!("uk_a.json"), include_str!("uk_b.json")),
         Language::Russian => (&RU, include_str!("ru_a.json"), include_str!("ru_b.json")),
@@ -131,6 +151,9 @@ fn catalog(lang: Language) -> Option<&'static Catalog> {
         let mut map: Catalog = serde_json::from_str(a).expect("language catalog a");
         let more: Catalog = serde_json::from_str(b).expect("language catalog b");
         map.extend(more);
+        if cfg!(target_os = "macos") {
+            map.values_mut().for_each(|text| *text = for_mac(text));
+        }
         map
     }))
 }

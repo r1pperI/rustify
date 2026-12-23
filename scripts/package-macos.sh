@@ -1,11 +1,11 @@
 #!/bin/bash
-# Builds Rustify.app, a DMG and a ZIP from universal (or single-arch) Mach-O
-# binaries. Run on macOS (locally or in GitHub Actions).
+# Builds Rustify.app, a DMG and a ZIP. Run on macOS (locally or in GitHub Actions).
+# Apple Silicon only: Spotify has no Soloist for Macs with an Intel processor.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="${VERSION:-$(grep '^version = "' "$ROOT/Cargo.toml" | head -1 | cut -d'"' -f2)}"
-ARCH="${ARCH:-universal}"
+ARCH="${ARCH:-arm64}"
 BIN="${1:-$ROOT/dist/mac/Rustify}"
 CLI="${2:-$ROOT/dist/mac/rustify-cli}"
 OUT="${OUT:-$ROOT/dist/macos}"
@@ -51,7 +51,15 @@ cat > "$APP/Contents/Info.plist" <<EOF
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.music</string>
     <key>LSMinimumSystemVersion</key>
-    <string>12.0</string>
+    <string>13.0</string>
+    <key>LSAppNapIsDisabled</key>
+    <true/>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Spotify on your phone finds Rustify over the local network when you connect it the first time.</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_spotify-connect._tcp</string>
+    </array>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSPrincipalClass</key>
@@ -60,13 +68,11 @@ cat > "$APP/Contents/Info.plist" <<EOF
 </plist>
 EOF
 
-if command -v codesign >/dev/null 2>&1; then
-    # Ad-hoc signature so Apple Silicon can run the app locally without a
-    # Developer ID. For public distribution without Gatekeeper warnings,
-    # sign with a Developer ID and notarize the DMG.
-    codesign --force --sign - --timestamp=none "$APP/Contents/MacOS/rustify-cli" >/dev/null 2>&1 || true
-    codesign --force --sign - --timestamp=none "$APP" >/dev/null 2>&1 || true
-fi
+# Ad-hoc signature: Apple Silicon runs nothing without one. To get rid of the warning on
+# the first start, sign with a Developer ID and notarize the DMG.
+codesign --force --sign - --timestamp=none "$APP/Contents/MacOS/rustify-cli"
+codesign --force --sign - --timestamp=none "$APP"
+codesign --verify --strict "$APP"
 
 DMG="$OUT/Rustify-${VERSION}-macos-${ARCH}.dmg"
 ZIP="$OUT/Rustify-${VERSION}-macos-${ARCH}.zip"

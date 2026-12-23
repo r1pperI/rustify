@@ -44,6 +44,8 @@ If there is none yet, take the newest build: open the latest successful run unde
 
 You get two programs. **Setup** installs Rustify for your Windows account, and the other `.exe` runs without installation. They are not signed, so Windows SmartScreen may warn you.
 
+**Mac:** there is a trial version for Apple Silicon. [How to install it](MACOS.md).
+
 ## First start
 
 <p align="center">
@@ -131,7 +133,7 @@ cargo build --locked --release --workspace
 
 The last command writes the portable program and Setup to `dist\windows`. Every push does the same on GitHub, and a tag such as `v0.2.0` publishes a release.
 
-The packaging for Linux and macOS comes from the original project and is not maintained here.
+For a Mac, see [MACOS.md](MACOS.md#building). The packaging for Linux comes from the original project and is not maintained here.
 
 ## Credits and license
 

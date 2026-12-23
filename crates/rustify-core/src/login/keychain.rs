@@ -25,25 +25,7 @@ enum SessionFile {
 }
 
 pub(super) fn encode(session: &StoredSession) -> Result<Vec<u8>, SpotifyError> {
-    let key = load_key(true)?;
-    let mut buffer = Zeroizing::new(serde_json::to_vec(session)?);
-    let mut nonce_bytes = [0u8; NONCE_LEN];
-    SystemRandom::new()
-        .fill(&mut nonce_bytes)
-        .map_err(|_| io::Error::other("failed to generate session nonce"))?;
-    let cipher = make_cipher(&key)?;
-    cipher
-        .seal_in_place_append_tag(
-            Nonce::assume_unique_for_key(nonce_bytes),
-            Aad::from(AAD),
-            &mut *buffer,
-        )
-        .map_err(|_| io::Error::other("failed to encrypt session"))?;
-
-    let mut payload = Vec::with_capacity(NONCE_LEN + buffer.len());
-    payload.extend_from_slice(&nonce_bytes);
-    payload.extend_from_slice(&buffer);
-
+    let payload = protect(Zeroizing::new(serde_json::to_vec(session)?), AAD)?;
     Ok(serde_json::to_vec(&SessionFile::Protected {
         keychain_v1: STANDARD.encode(&payload),
     })?)
@@ -53,30 +35,40 @@ pub(super) fn decode(bytes: Vec<u8>) -> Result<(StoredSession, bool), SpotifyErr
     let bytes = Zeroizing::new(bytes);
     match serde_json::from_slice(&bytes)? {
         SessionFile::Protected { keychain_v1 } => {
-            let mut payload = Zeroizing::new(
-                STANDARD
-                    .decode(keychain_v1)
-                    .map_err(|_| io::Error::from(io::ErrorKind::InvalidData))?,
-            );
-            let min_len = NONCE_LEN + AES_256_GCM.tag_len();
-            if payload.len() < min_len {
-                return Err(io::Error::from(io::ErrorKind::InvalidData).into());
-            }
-            let key = load_key(false)?;
-            let mut nonce_bytes = [0u8; NONCE_LEN];
-            nonce_bytes.copy_from_slice(&payload[..NONCE_LEN]);
-            let cipher = make_cipher(&key)?;
-            let plaintext = cipher
-                .open_in_place(
-                    Nonce::assume_unique_for_key(nonce_bytes),
-                    Aad::from(AAD),
-                    &mut payload[NONCE_LEN..],
-                )
+            let payload = STANDARD
+                .decode(keychain_v1)
                 .map_err(|_| io::Error::from(io::ErrorKind::InvalidData))?;
-            Ok((serde_json::from_slice(plaintext)?, false))
+            Ok((serde_json::from_slice(&unprotect(payload, AAD)?)?, false))
         }
         SessionFile::Legacy(session) => Ok((session, true)),
     }
+}
+
+/// Encrypts with the key in the login keychain. `purpose` tells apart what is encrypted, so that
+/// one file can't take the place of another.
+pub(crate) fn protect(mut buffer: Zeroizing<Vec<u8>>, purpose: &[u8]) -> io::Result<Vec<u8>> {
+    let key = load_key(true)?;
+    let mut nonce = [0u8; NONCE_LEN];
+    SystemRandom::new()
+        .fill(&mut nonce)
+        .map_err(|_| io::Error::other("failed to generate nonce"))?;
+    make_cipher(&key)?
+        .seal_in_place_append_tag(Nonce::assume_unique_for_key(nonce), Aad::from(purpose), &mut *buffer)
+        .map_err(|_| io::Error::other("failed to encrypt"))?;
+    Ok([&nonce[..], &buffer].concat())
+}
+
+pub(crate) fn unprotect(payload: Vec<u8>, purpose: &[u8]) -> io::Result<Zeroizing<Vec<u8>>> {
+    let damaged = || io::Error::from(io::ErrorKind::InvalidData);
+    let (nonce, sealed) = payload.split_first_chunk::<NONCE_LEN>().ok_or_else(damaged)?;
+    let key = load_key(false)?;
+    let mut buffer = Zeroizing::new(sealed.to_vec());
+    let len = make_cipher(&key)?
+        .open_in_place(Nonce::assume_unique_for_key(*nonce), Aad::from(purpose), &mut buffer)
+        .map_err(|_| damaged())?
+        .len();
+    buffer.truncate(len);
+    Ok(buffer)
 }
 
 fn make_cipher(key: &[u8; KEY_LEN]) -> io::Result<LessSafeKey> {
