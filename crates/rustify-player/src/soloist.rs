@@ -53,7 +53,7 @@ pub struct SoloistInfo {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Config {
     pub program: Option<PathBuf>,
-    /// A WASAPI endpoint. `None` is the default output.
+    /// The id of a WASAPI endpoint or of a Core Audio device. `None` is the default output.
     pub output: Option<String>,
     pub volume: u8,
 }
@@ -239,7 +239,7 @@ impl Service {
             let end = match self.launch() {
                 Ok(mut running) => {
                     let end = self.supervise(&mut running).await;
-                    running.stop();
+                    drop(running);
                     let _ = self.outbox.send(Event::Gone);
                     end
                 }
@@ -379,11 +379,11 @@ impl Service {
 struct Running {
     child: Child,
     port_file: PathBuf,
-    #[cfg(windows)]
     _job: job::Job,
 }
 
 fn quiet(program: &Path) -> Command {
+    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut command = Command::new(program);
     #[cfg(windows)]
     {
@@ -443,11 +443,11 @@ impl Running {
             command.arg("--audio-device").arg(output);
         }
         let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
-        #[cfg(windows)]
         let job = match job::Job::around(&child) {
             Ok(job) => job,
             Err(e) => {
                 let _ = child.kill();
+                let _ = child.wait();
                 return Err(e);
             }
         };
@@ -465,7 +465,7 @@ impl Running {
         if let Some(err) = child.stderr.take() {
             read(Box::new(err), info);
         }
-        Ok(Self { child, port_file, #[cfg(windows)] _job: job })
+        Ok(Self { child, port_file, _job: job })
     }
 
     fn port(&self) -> Option<u16> {
@@ -483,6 +483,12 @@ impl Running {
     }
 }
 
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.stop()
+    }
+}
+
 /// Picks the version, the days left and the device id from a line of Soloist's log.
 fn note(line: &str, info: &mut SoloistInfo) {
     let after = |key: &str| line.split_once(key).map(|(_, rest)| rest.split_whitespace().next().unwrap_or_default());
@@ -492,6 +498,37 @@ fn note(line: &str, info: &mut SoloistInfo) {
         info.device_id = id.to_owned();
     } else if let Some(version) = after(": soloist ").filter(|v| v.starts_with(|c: char| c.is_ascii_digit())) {
         info.version = version.to_owned();
+    }
+}
+
+/// Ends Soloist together with Rustify, even when Rustify crashes: a shell waits for the end of a
+/// pipe that nobody but Rustify holds open.
+#[cfg(not(windows))]
+mod job {
+    use std::{io, process::{Child, Command, Stdio}};
+
+    pub struct Job(Child);
+
+    impl Job {
+        pub fn around(child: &Child) -> io::Result<Self> {
+            Command::new("/bin/sh")
+                .args(["-c", "read -r _; kill -9 \"$1\"", "sh", &child.id().to_string()])
+                .stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null())
+                .spawn().map(Self)
+        }
+
+        #[cfg(test)]
+        pub fn let_go(&mut self) {
+            self.0.stdin = None;
+        }
+    }
+
+    impl Drop for Job {
+        /// Soloist has been stopped by now, and its number may soon be another program's.
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
     }
 }
 
@@ -673,6 +710,23 @@ mod tests {
             note(line, &mut info);
         }
         assert_eq!(info, SoloistInfo { days_left: Some(89), version: "2.1.1.8".into(), device_id: "26b3859c-4a00".into(), ..Default::default() });
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn soloist_ends_when_rustify_is_gone() {
+        use std::os::unix::process::ExitStatusExt;
+        let mut child = Command::new("sleep").arg("60").spawn().unwrap();
+        // The system closes the pipe like this when Rustify ends, however that happens.
+        let mut job = job::Job::around(&child).unwrap();
+        job.let_go();
+        let started = Instant::now();
+        let status = loop {
+            if let Some(status) = child.try_wait().unwrap() { break status }
+            assert!(started.elapsed() < Duration::from_secs(10), "it still runs");
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        assert_eq!(status.signal(), Some(9));
     }
 
     #[test]
