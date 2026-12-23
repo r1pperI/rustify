@@ -267,12 +267,8 @@ impl Desk {
             self.popup(ui.ctx, Menu::Create)
         }
         y += 38.;
-        // The settings stay at the bottom, whatever the length of the list.
-        let end = a.height() - ENTRY - 10.;
-        if entry(ui, sub(a, 10., end, a.width() - 20., ENTRY), Icon::Gear, "Settings", words, self.route == Route::Settings) && self.route != Route::Settings {
-            self.go(Route::Settings)
-        }
-        self.items(ui, Rect { min: vec2(a.left(), a.top() + y), max: vec2(a.right(), a.top() + end - 6.) }, !words)
+        // The settings are behind the photo and the name at the top.
+        self.items(ui, Rect { min: vec2(a.left(), a.top() + y), max: vec2(a.right(), a.bottom() - 6.) }, !words)
     }
     fn brand_bar(&mut self, ui: &mut Ui, a: Rect) {
         let w = a.width();

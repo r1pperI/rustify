@@ -492,7 +492,8 @@ async fn brand_controls() {
     w.text("rain");
     w.wait().await;
     w.save("own-45-found");
-    w.click("Settings");
+    assert!(!w.host.ctx.access_nodes().iter().any(|n| n.label == "Settings"), "no second way in the library");
+    w.click("Profile and settings");
     w.wait().await;
     assert!(w.desk().route == Route::Settings);
     for n in 0..4 {
@@ -513,6 +514,11 @@ async fn account_menu_and_update_card() {
     w.click("Mira");
     w.wait().await;
     w.save("up-1-account");
+    w.click("Settings");
+    w.wait().await;
+    assert!(w.desk().route == Route::Settings);
+    w.click("Mira");
+    w.wait().await;
     w.click("Recents");
     w.wait().await;
     assert!(w.desk().route == Route::Recents(0));
