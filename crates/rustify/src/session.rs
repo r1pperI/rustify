@@ -1597,10 +1597,16 @@ impl Desk {
                 Event::Account(plan, market) => {
                     self.v.plan = plan;
                     self.v.market = market;
+                    if std::mem::take(&mut self.v.soloist.asked) && self.no_premium() {
+                        ctx.toast(Some(Icon::Info), tr("This account still has no Premium."))
+                    }
                     if self.dj_access != Some(true) && !cfg!(test) {
                         self.jobs.dj_access()
                     }
                 }
+                Event::AccountUnknown => if std::mem::take(&mut self.v.soloist.asked) {
+                    ctx.toast(Some(Icon::Warning), tr("Couldn’t check the account. Try again."))
+                },
                 Event::DjAccess(value) => {
                     if let Some(allowed) = value {
                         self.set_dj_access(allowed);
@@ -1906,10 +1912,10 @@ impl Desk {
         self.resolve(ctx);
         if self.local.error_serial != self.v.error_serial {
             self.v.error_serial = self.local.error_serial;
-            ctx.toast(
-                Some(Icon::Warning),
-                friendly(self.local.error.as_deref().unwrap_or_default()),
-            );
+            let error = self.local.error.as_deref().unwrap_or_default();
+            // Nothing in Settings helps there.
+            let premium = error.contains("Soloist is not") && self.no_premium();
+            ctx.toast(Some(Icon::Warning), if premium { tr("Spotify’s music needs Premium") } else { friendly(error) });
         }
         if self.local.finished_serial != self.v.finished {
             self.v.finished = self.local.finished_serial;

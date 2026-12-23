@@ -554,7 +554,6 @@
  "Get a key": "Schlüssel holen",
  "Set up Spotify Soloist in Settings first.": "Richte zuerst Spotify Soloist in den Einstellungen ein.",
  "Choose Rustify once in Spotify on your phone. Settings show how.": "Wähle Rustify einmal in Spotify auf deinem Telefon aus. In den Einstellungen steht, wie.",
- "This version of Soloist has expired. Download a new one from Settings.": "Diese Version von Soloist ist abgelaufen. Lade über die Einstellungen eine neue herunter.",
  "Soloist doesn’t respond. Look at its status in Settings.": "Soloist antwortet nicht. Sieh dir den Status in den Einstellungen an.",
  "Soloist couldn’t play this. It may be unavailable in your region or on your account.": "Soloist konnte das nicht abspielen. Vielleicht ist es in deiner Region oder für dein Konto nicht verfügbar.",
  "See and control your other devices": "Zeigt und steuert deine anderen Geräte",
@@ -578,5 +577,12 @@
  "Paste": "Einfügen",
  "Choose Rustify in the Spotify app": "Rustify in der Spotify-App wählen",
  "Waiting for Spotify…": "Warten auf Spotify …",
- "Keyboard shortcuts": "Tastenkürzel"
+ "Keyboard shortcuts": "Tastenkürzel",
+ "Spotify’s music needs Premium": "Für Musik von Spotify brauchst du Premium",
+ "Spotify lets other apps play its music only to Premium subscribers. The music files on your computer play without it. If you subscribe, press Check again.": "Spotify erlaubt anderen Apps nur bei Premium-Abonnenten, Musik abzuspielen. Die Musikdateien auf deinem Computer laufen auch ohne. Wenn du ein Abo abschließt, klicke auf „Erneut prüfen“.",
+ "Play my files": "Eigene Dateien abspielen",
+ "Check again": "Erneut prüfen",
+ "This account still has no Premium.": "Dieses Konto hat noch kein Premium.",
+ "Couldn’t check the account. Try again.": "Das Konto konnte nicht geprüft werden. Versuche es erneut.",
+ "This version of Soloist has expired. Press Update in Settings.": "Diese Version von Soloist ist abgelaufen. Klicke in den Einstellungen auf „Aktualisieren“."
 }

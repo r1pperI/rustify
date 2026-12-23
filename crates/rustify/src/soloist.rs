@@ -21,6 +21,8 @@ pub struct Form {
     renewed: bool,
     /// Waits for the text on the clipboard.
     pasting: bool,
+    /// The listener wants to know whether the account has Premium by now.
+    pub asked: bool,
     problem: Option<&'static str>,
 }
 
@@ -34,6 +36,12 @@ fn status_text(info: &SoloistInfo) -> &'static str {
         S::Expired => tr("This version of Soloist has expired. Press Update to get a new one from Spotify."),
         S::Failed => tr("Soloist doesn’t start. Check the program and the key, then try again."),
     }
+}
+
+/// Whether an account with this plan can’t have a key. Of a plan Rustify doesn’t know, Spotify’s
+/// site tells the listener.
+fn without_premium(plan: &str) -> bool {
+    ["free", "open"].iter().any(|p| plan.eq_ignore_ascii_case(p))
 }
 
 /// Two controls next to each other at the end of a line.
@@ -120,7 +128,30 @@ impl Desk {
             S::Off | S::Starting => false,
         }
     }
+    /// Whether the setup would end at the key, which only an account with Premium gets.
+    pub fn no_premium(&self) -> bool {
+        without_premium(&self.v.plan) && !self.v.soloist.saved
+    }
+    fn premium_note(&mut self, ui: &mut Ui) {
+        section_title(ui, tr("Spotify’s music needs Premium"));
+        para(ui, tr("Spotify lets other apps play its music only to Premium subscribers. The music files on your computer play without it. If you subscribe, press Check again."));
+        ui.space(6.);
+        let a = row(ui, 40.);
+        let [files, again] = [tr("Play my files"), tr("Check again")];
+        let [w, v] = [files, again].map(|s| ui.ctx.measure(s, 14., Weight::Semibold).x + 40.);
+        if pill(ui, "premium-files", sub(a, 0., 0., w, 40.), files, None, true) {
+            self.go(Route::Files)
+        }
+        if pill(ui, "premium-again", sub(a, w + 8., 0., v, 40.), again, None, false) && !self.v.soloist.asked {
+            self.v.soloist.asked = true;
+            self.jobs.account()
+        }
+        ui.space(12.)
+    }
     pub fn soloist_setup(&mut self, ui: &mut Ui) {
+        if self.no_premium() {
+            return self.premium_note(ui);
+        }
         let info = self.local.soloist.clone();
         section_title(ui, "Spotify Soloist");
         para(ui, status_text(&info));
@@ -189,6 +220,12 @@ impl Desk {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_plan_known_to_be_free_hides_the_setup() {
+        assert!(["free", "FREE", "Open"].iter().all(|p| without_premium(p)));
+        assert!(["", "premium", "PREMIUM", "family", "student"].iter().all(|p| !without_premium(p)));
+    }
 
     #[test]
     fn every_status_says_what_to_do() {

@@ -50,6 +50,8 @@ You need Spotify Premium.
 4. Press **Paste** in Rustify.
 5. Once: open Spotify on your phone in the same network, play a song, tap the devices icon and choose **Rustify**.
 
+Without Premium, Rustify says so on Home and plays only the music files on your computer.
+
 Every build of Soloist works for 90 days. Rustify downloads a new one by itself 14 days before that and starts it when no music plays. Your key and sign-in stay. Soloist keeps its data in `rustify-data` next to `soloist.exe`.
 
 ## Features

@@ -834,7 +834,7 @@ pub fn friendly(e: &str) -> &'static str {
     } else if e.contains("Soloist is not paired") {
         tr("Choose Rustify once in Spotify on your phone. Settings show how.")
     } else if e.contains("Soloist expired") {
-        tr("This version of Soloist has expired. Download a new one from Settings.")
+        tr("This version of Soloist has expired. Press Update in Settings.")
     } else if e.contains("Soloist does not") {
         tr("Soloist doesn’t respond. Look at its status in Settings.")
     } else if e.starts_with("Soloist: ") {

@@ -1441,6 +1441,15 @@ async fn soloist_is_set_up() {
         assert!(w.host.ctx.clipboard_text.take().is_some(), "the clipboard is read for the key only when asked");
         w.go(Route::Settings).await;
         w.save(&format!("a3-{tag}-soloist-settings"));
+        // Without Premium there is no key, so nobody is led there.
+        w.go(Route::home()).await;
+        w.desk().v.plan = "FREE".into();
+        w.frames(3);
+        assert!(w.node(tr("Install")).is_none() && w.node(tr("Paste")).is_none());
+        w.save(&format!("a4-{tag}-soloist-free"));
+        w.click(tr("Play my files"));
+        w.wait().await;
+        assert!(w.desk().route == Route::Files);
     }
     i18n::set(Language::English);
 }

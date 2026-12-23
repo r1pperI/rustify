@@ -554,7 +554,6 @@
  "Get a key": "Получить",
  "Set up Spotify Soloist in Settings first.": "Сначала настройте Spotify Soloist в настройках.",
  "Choose Rustify once in Spotify on your phone. Settings show how.": "Один раз выберите Rustify в Spotify на телефоне. Как это сделать, написано в настройках.",
- "This version of Soloist has expired. Download a new one from Settings.": "Срок этой версии Soloist истёк. Скачайте новую через настройки.",
  "Soloist doesn’t respond. Look at its status in Settings.": "Soloist не отвечает. Проверьте его состояние в настройках.",
  "Soloist couldn’t play this. It may be unavailable in your region or on your account.": "Soloist не смог это включить. Возможно, трек недоступен в вашем регионе или для вашего аккаунта.",
  "See and control your other devices": "Показывает другие устройства и управляет ими",
@@ -578,5 +577,12 @@
  "Paste": "Вставить",
  "Choose Rustify in the Spotify app": "Выбрать Rustify в приложении Spotify",
  "Waiting for Spotify…": "Ждём Spotify…",
- "Keyboard shortcuts": "Сочетания клавиш"
+ "Keyboard shortcuts": "Сочетания клавиш",
+ "Spotify’s music needs Premium": "Для музыки Spotify нужен Premium",
+ "Spotify lets other apps play its music only to Premium subscribers. The music files on your computer play without it. If you subscribe, press Check again.": "Spotify разрешает другим программам играть музыку только подписчикам Premium. Музыкальные файлы с вашего компьютера играют и без него. Если оформите подписку, нажмите «Проверить снова».",
+ "Play my files": "Слушать свои файлы",
+ "Check again": "Проверить снова",
+ "This account still has no Premium.": "У этого аккаунта пока нет Premium.",
+ "Couldn’t check the account. Try again.": "Не удалось проверить аккаунт. Попробуйте ещё раз.",
+ "This version of Soloist has expired. Press Update in Settings.": "Срок действия этой версии Soloist истёк. Нажмите «Обновить» в настройках."
 }

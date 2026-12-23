@@ -6,6 +6,7 @@ use native::decode_canvas;
 pub enum Event {
     Outputs(Vec<(String, String)>),
     Account(String, String),
+    AccountUnknown,
     Saved(String, u64, bool),
     Page(Route, u64, Result<Arc<Page>, &'static str>),
     /// `Err(true)` if the server does not have the picture. The bool is true
@@ -56,15 +57,20 @@ impl Jobs {
             j.send(Event::ArtistYear(uri, year));
         });
     }
+    /// Asks for the plan and the market.
+    pub fn account(&self) {
+        let j = self.clone();
+        tokio::spawn(async move {
+            j.send(match actions::account_summary(&j.api).await {
+                Ok((plan, market)) => Event::Account(plan, market),
+                Err(_) => Event::AccountUnknown,
+            })
+        });
+    }
     pub fn load(&self, r: Route, id: u64) {
         let j = self.clone();
         if r == Route::Profile {
-            let profile = self.clone();
-            tokio::spawn(async move {
-                if let Ok((plan, market)) = actions::account_summary(&profile.api).await {
-                    profile.send(Event::Account(plan, market))
-                }
-            });
+            self.account();
         }
         tokio::spawn(async move {
             let data = tokio::time::timeout(Duration::from_secs(40), j.fetch(&r))
