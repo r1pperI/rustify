@@ -21,7 +21,7 @@ impl App for Demo {
         self.0.tick(ctx);
         self.0.shell(ctx, self.1);
         #[cfg(windows)]
-        if css::fluent() {
+        if css::fluent() || css::brand() {
             chrome::show_buttons(ctx)
         }
         self.0.copy_debug_info(ctx, None, info);
@@ -426,6 +426,79 @@ async fn spotify_version() {
 #[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
 async fn windows_version() {
     every_page_of(Skin::Windows, "win").await
+}
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
+async fn brand_version() {
+    every_page_of(Skin::Rustify, "own").await
+}
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
+async fn brand_version_at_every_size() {
+    every_size_of(Skin::Rustify, "own", [2, 3, 9, 15]).await
+}
+/// The banner, the navigation, the library and the menus of the Rustify version.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs RUSTIFY_FIXTURE and a GPU"]
+async fn brand_controls() {
+    let mut w = Walk::playing((1586, 992)).await;
+    w.app.0.set_skin(&mut w.host.ctx, Skin::Rustify);
+    w.go(Route::home()).await;
+    w.save("own-40-concept");
+    w.click("2. Daily Mix 2");
+    w.wait().await;
+    assert_eq!(w.desk().v.banner, 1);
+    assert!(w.desk().route == Route::home(), "a dot changes the banner alone");
+    w.save("own-41-second-mix");
+    // The wheel button scrolls the page after the pointer, and a click ends that.
+    w.at(vec2(900., 500.));
+    w.events(&[E::MiddleDown]);
+    w.events(&[E::MiddleUp]);
+    w.at(vec2(900., 640.));
+    w.frames(20);
+    assert!(w.desk().v.page_scroll > 60.);
+    w.save("own-47-wheel-button");
+    w.press(vec2(900., 640.));
+    w.wait().await;
+    assert!(w.desk().route == Route::home(), "the click that ends it opens nothing");
+    w.at(vec2(800., 700.));
+    w.events(&[E::Scroll(vec2(0., -700.))]);
+    w.wait().await;
+    w.save("own-42-home-below");
+    w.click("Liked Songs");
+    w.wait().await;
+    assert!(w.desk().route == Route::item(LIKED));
+    w.click("Library");
+    w.wait().await;
+    w.click("Search in Library");
+    w.wait().await;
+    w.text("juno");
+    w.wait().await;
+    w.save("own-43-library-search");
+    w.tap(Key::Escape);
+    w.wait().await;
+    assert!(!w.desk().v.library_search);
+    w.go(list("m_road")).await;
+    let row = w.top("Cabin 412");
+    w.right_press(row);
+    w.wait().await;
+    w.save("own-44-song-menu");
+    w.tap(Key::Escape);
+    w.wait().await;
+    w.key(Key::Char('f'), true, false);
+    w.wait().await;
+    w.text("rain");
+    w.wait().await;
+    w.save("own-45-found");
+    w.click("Settings");
+    w.wait().await;
+    assert!(w.desk().route == Route::Settings);
+    for n in 0..4 {
+        w.at(vec2(700., 500.));
+        w.events(&[E::Scroll(vec2(0., -640.))]);
+        w.wait().await;
+        w.save(&format!("own-46-settings-{n}"));
+    }
 }
 /// Menus, fields and switches in the shapes of Windows, and the controls of its title bar.
 #[cfg(windows)]

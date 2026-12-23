@@ -108,6 +108,32 @@ impl CustomTheme {
             ..Default::default()
         }
     }
+    /// Black, white and the orange of the logo.
+    fn brand() -> Self {
+        let gray = |hex| Some(Color::hex(hex));
+        let (accent, clear) = (Some(Color::hex(ORANGE)), Some(Color::TRANSPARENT));
+        Self {
+            bg_top: gray(NIGHT),
+            bg_bottom: gray(NIGHT),
+            bg_glow: Some(Color::hex(ORANGE).fade(0.1)),
+            accent,
+            text: gray(0xffffff),
+            muted: gray(0xa6a6ad),
+            faint: gray(0x7f7f88),
+            ink: gray(0x0b0b0e),
+            button_bg: Some(Color::white(0.07)),
+            button_hover_bg: Some(Color::white(0.12)),
+            button_border: Some(Color::white(0.08)),
+            button_active_bg: accent,
+            button_active_color: gray(0x0b0b0e),
+            play_bg: accent,
+            play_color: gray(0x0b0b0e),
+            icon_hover_bg: Some(Color::white(0.1)),
+            surface_bg: Some(Color::white(0.045)),
+            surface_border: clear,
+            ..Default::default()
+        }
+    }
     /// These colors, and those of `base` where there are none.
     fn over(self, base: Self) -> Self {
         macro_rules! merge {
@@ -123,6 +149,10 @@ impl CustomTheme {
 
 /// The window of the Windows 11 version, below its panels.
 pub const BASE: u32 = 0x202020;
+/// The window of the Rustify version.
+pub const NIGHT: u32 = 0x0b0b0e;
+/// The orange of the logo.
+pub const ORANGE: u32 = 0xff590d;
 
 /// The accent color from the settings of Windows, in the light shade it uses on dark windows.
 pub fn system_accent() -> Color {
@@ -157,6 +187,7 @@ pub fn set_active(theme: CustomTheme) {
     let theme = match SKIN.get() {
         Skin::Spotify => theme.over(CustomTheme::spotify()),
         Skin::Windows => theme.over(CustomTheme::windows()),
+        Skin::Rustify => theme.over(CustomTheme::brand()),
         Skin::Glass => theme,
     };
     ACTIVE_THEME.with(|cell| *cell.borrow_mut() = theme);
@@ -170,6 +201,10 @@ pub fn spotify() -> bool {
 /// Whether the Windows 11 version is drawn.
 pub fn fluent() -> bool {
     SKIN.get() == Skin::Windows
+}
+/// Whether the version of Rustify itself is drawn.
+pub fn brand() -> bool {
+    SKIN.get() == Skin::Rustify
 }
 /// Whether surfaces are plain, as in every version but the glass one.
 pub fn flat() -> bool {

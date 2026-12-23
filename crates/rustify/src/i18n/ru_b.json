@@ -586,5 +586,9 @@
  "Couldn’t check the account. Try again.": "Не удалось проверить аккаунт. Попробуйте ещё раз.",
  "This version of Soloist has expired. Press Update in Settings.": "Срок действия этой версии Soloist истёк. Нажмите «Обновить» в настройках.",
  "The shapes and accent color of your Windows.": "Формы и цвет акцента вашей Windows.",
- "Choose a cover image": "Выберите картинку для обложки"
+ "Choose a cover image": "Выберите картинку для обложки",
+ "The look of Rustify itself, in black and orange.": "Собственный вид Rustify в чёрном и оранжевом.",
+ "Mix of the day": "Микс дня",
+ "For you": "Для тебя",
+ "See all": "Все"
 }

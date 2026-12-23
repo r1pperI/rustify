@@ -2,6 +2,7 @@
 mod artist_modal;
 #[cfg(windows)]
 mod autostart;
+mod brand;
 mod chrome;
 mod connect;
 mod cover_cache;
@@ -287,6 +288,9 @@ impl Rustify {
         if t < 1. {
             ctx.request_repaint();
         }
+        let by = ctx.text.layout(BY, &TextStyle::new(13.).weight(Weight::Medium));
+        let at = vec2((ctx.screen.center().x - by.size.x * 0.5).round(), (ctx.screen.max.y - 34.).round());
+        ctx.background().text(at, &by, MUTED.fade(t));
         welcome_panel("sign", ctx.screen, t, 0.).show(ctx, |ui| {
             let a = ui.available();
             let w = a.width();
@@ -666,7 +670,7 @@ fn run_app() -> Result<(), String> {
         .ok()
         .and_then(|b| serde_json::from_slice::<model::Extras>(&b).ok())
         .map(|mut e| {
-            e.move_to_windows_look();
+            e.move_to_own_look();
             e
         });
     let app = Rustify {

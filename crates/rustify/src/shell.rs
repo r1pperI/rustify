@@ -7,6 +7,10 @@ use rust_glass::geometry::lerp;
 pub const RAIL: f32 = 70.;
 /// The narrowest library with names. How wide it gets is up to the page.
 const SHELF_MIN: f32 = 280.;
+/// The narrowest the library gets. With names alone in it less is enough.
+fn shelf_min() -> f32 {
+    if css::brand() { 220. } else { SHELF_MIN }
+}
 /// The page next to the library keeps this, however far the edge between them is dragged.
 pub const PAGE_MIN: f32 = 420.;
 /// Between a panel and the page next to it, on top of the margin.
@@ -21,7 +25,8 @@ const ZOOM_NEEDS_ROOM: &str = "Make the window larger to zoom in further.";
 /// Width of the library when its edge is dragged to `w`, with `room` for it. `None` folds it: there
 /// is nothing between covers and names, so it goes to the closest.
 fn shelf_at(w: f32, room: f32) -> Option<f32> {
-    (w > (RAIL + SHELF_MIN) * 0.5).then(|| w.clamp(SHELF_MIN, room.max(SHELF_MIN)))
+    let min = shelf_min();
+    (w > (RAIL + min) * 0.5).then(|| w.clamp(min, room.max(min)))
 }
 
 impl Desk {
@@ -139,7 +144,7 @@ impl Desk {
             if self.v.fullscreen || self.v.rail {
                 self.v.fullscreen = false
             }
-            if self.v.rail && !matches!(self.route, Route::Search(_)) {
+            if self.v.rail && !css::brand() && !matches!(self.route, Route::Search(_)) {
                 self.go(Route::Search(String::new()))
             }
         }
@@ -288,7 +293,11 @@ impl Desk {
         if css::flat() {
             let all = ctx.screen;
             ctx.background().fill(all, 0., css::active().bg_top.unwrap_or(Color::BLACK));
-            if css::fluent() { self.fluent_layout(ctx) } else { self.spotify_layout(ctx) }
+            match () {
+                _ if css::brand() => self.brand_layout(ctx),
+                _ if css::fluent() => self.fluent_layout(ctx),
+                _ => self.spotify_layout(ctx),
+            }
         } else {
             self.backdrop(ctx, g);
             self.layout(ctx)
@@ -394,8 +403,8 @@ impl Desk {
     pub fn fit_library(&mut self, ctx: &mut Context, most: f32, side_open: bool) -> (Option<Response>, f32) {
         let room = most - if side_open { self.look.side + self.look.gap } else { 0. };
         // Zoom leaves the smallest window a hair short of its size.
-        let fits = room > SHELF_MIN - 0.5;
-        self.v.library_stuck = most <= SHELF_MIN - 0.5;
+        let fits = room > shelf_min() - 0.5;
+        self.v.library_stuck = most <= shelf_min() - 0.5;
         // What is opened by hand in a narrow window folds again with the next wide one.
         self.v.library_narrow = ctx.screen.width() < if side_open { NARROW_WITH_PANE } else { NARROW };
         self.v.library_open &= self.v.library_narrow;
@@ -405,8 +414,9 @@ impl Desk {
     }
     /// Width of the library when it is open.
     pub fn library_width(&self, room: f32) -> f32 {
-        let w = if self.extra.library_width > 0. { self.extra.library_width } else { self.look.side };
-        w.clamp(SHELF_MIN, room.max(SHELF_MIN))
+        let usual = if css::brand() { brand::SIDEBAR } else { self.look.side };
+        let w = if self.extra.library_width > 0. { self.extra.library_width } else { usual };
+        w.clamp(shelf_min(), room.max(shelf_min()))
     }
     /// Resizes the library while its edge is held, or with the arrow keys. A press without a drag
     /// opens a folded one.
@@ -434,7 +444,7 @@ impl Desk {
                 to = Some(now + 20.)
             } else if ctx.input.take_key(Key::Left) {
                 // A step below the narrowest is as far as the covers.
-                to = Some(if now > SHELF_MIN { (now - 20.).max(SHELF_MIN) } else { RAIL })
+                to = Some(if now > shelf_min() { (now - 20.).max(shelf_min()) } else { RAIL })
             }
         }
         if let Some(w) = to {

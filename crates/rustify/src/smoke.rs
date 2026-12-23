@@ -41,6 +41,9 @@ fn login_screens() {
     host.step(&mut app, 0.02, &[E::Focus(true)]);
     host.settle(&mut app, 0.6);
     save(&host, "login.png");
+    app.stored_skin = Some(Skin::Rustify);
+    host.settle(&mut app, 0.6);
+    save(&host, "login-rustify.png");
     app.auth = Auth::Waiting {
         code: "ABCD 1234".into(),
         url: "https://spotify.com/pair".into(),

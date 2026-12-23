@@ -114,6 +114,8 @@ fn item_card(i: &LibraryItem) -> Card {
     let title = item_title(&i.uri, &i.name).to_owned();
     Card { uri, kind: if round { EntityKind::Artist } else { EntityKind::Other }, title, subtitle: item_line(i), art: i.art.clone(), color: i.color, round, track: None }
 }
+/// Playlists without Liked Songs, which have a place of their own in the navigation of Rustify.
+const LISTS: usize = 100;
 /// Whether an entry belongs under `kind`, an index into [`KINDS`]. Folders hold playlists, so
 /// they are under both.
 fn fits(i: &LibraryItem, kind: usize) -> bool {
@@ -121,6 +123,7 @@ fn fits(i: &LibraryItem, kind: usize) -> bool {
     match kind {
         0 => matches!(i.kind, Playlist | LikedSongs | Folder),
         1 => i.kind == Album,
+        LISTS => matches!(i.kind, Playlist | Folder),
         2 => i.kind == Artist,
         3 => matches!(i.kind, Show | YourEpisodes | Episode),
         4 => i.kind == Audiobook,
@@ -176,6 +179,9 @@ fn filter<'a>(all: impl Iterator<Item = &'a LibraryItem>, kind: Option<usize>, q
 impl Desk {
     /// What the column and the library page show, or the `whole` library for the rail.
     pub fn found(&mut self, whole: bool) -> Option<Rc<Vec<LibraryItem>>> {
+        if whole && css::brand() {
+            return self.sorted(1, &Route::library(), Some(LISTS), String::new());
+        }
         // Folded, the field of the library is gone, and so is what it filtered.
         let q = if whole { "" } else { self.library_filter() }.to_owned();
         self.sorted(whole as usize, &Route::library(), self.v.kind.filter(|_| !whole), q)
@@ -183,7 +189,7 @@ impl Desk {
     /// What the library is searched for. A field on top of the window leaves it alone.
     fn library_filter(&self) -> &str {
         match () {
-            _ if self.v.library_search && !self.v.rail => &self.v.library_query,
+            _ if self.v.library_search && (css::brand() || !self.v.rail) => &self.v.library_query,
             _ if css::flat() => "",
             _ => &self.v.query,
         }
@@ -317,6 +323,10 @@ impl Desk {
     /// Opens or closes the search of the library alone. It leaves the page next to it as it is.
     pub fn search_library(&mut self, ctx: &mut Context, on: bool) {
         self.v.library_search = on;
+        // Its field is on the page there.
+        if on && css::brand() && self.route != Route::library() {
+            self.go(Route::library())
+        }
         self.v.library_focus = on;
         // It looks into folders, and gets another chance with those that did not load.
         self.errors.retain(|r, _| !matches!(r, Route::Library(u) if !u.is_empty()));
@@ -343,7 +353,8 @@ impl Desk {
             ctx.set_popup(Self::sort_id(), false)
         }
         // Next to the column, or it would cover what it sorts.
-        let at = (!self.v.rail).then(|| vec2(self.v.library_edge.right(), anchor.top()));
+        let page = self.v.rail || css::brand();
+        let at = (!page).then(|| vec2(self.v.library_edge.right(), anchor.top()));
         rust_glass::widgets::popup::popup_at(ctx, Self::sort_id(), anchor, at, 208., |ui| {
             let title = |ui: &mut Ui, s: &str| {
                 let a = row(ui, 28.);
@@ -357,7 +368,7 @@ impl Desk {
                 }
             }
             // The page of the library is always a grid.
-            if !self.v.rail {
+            if !page {
                 title(ui, tr("View as"));
                 for (view, label, i) in LibraryView::ALL {
                     if ui.add(MenuItem::new(tr(label)).icon(i).checked(view == before.1)).clicked() {
@@ -392,7 +403,8 @@ impl Desk {
     pub fn items(&mut self, ui: &mut Ui, a: Rect, rail: bool) {
         let route = Route::library();
         let line = sub(a, 16., 4., a.width() - 32., 36.);
-        let Some(items) = self.found(rail) else {
+        let brand = css::brand();
+        let Some(items) = self.found(rail || brand) else {
             if self.errors.contains_key(&route) {
                 if !rail {
                     text(ui, line, tr("Couldn’t load your library"), 13., Weight::Regular, MUTED);
@@ -409,7 +421,7 @@ impl Desk {
         };
         if items.is_empty() {
             let q = self.library_filter().trim();
-            let what = match self.v.kind {
+            let what = match self.v.kind.filter(|_| !brand) {
                 None => tr("Nothing").to_string(),
                 Some(k) => {
                     let kind = tr(KINDS[k]);
@@ -426,9 +438,14 @@ impl Desk {
             return;
         }
         let (sort, view) = (self.extra.library_sort, self.extra.library_view);
-        let (item, rail_item) = if css::spotify() { (64., 64.) } else { (ITEM, RAIL_ITEM) };
+        let view = if brand { LibraryView::List } else { view };
+        let (item, rail_item) = match () {
+            _ if css::spotify() => (64., 64.),
+            _ if brand => (58., 58.),
+            _ => (ITEM, RAIL_ITEM),
+        };
         let (shape, h, cols) = match view {
-            _ if rail => (Shape::Cover(rail_item - if css::spotify() { 16. } else { 8. }), rail_item, 1),
+            _ if rail => (Shape::Cover(rail_item - if css::spotify() { 16. } else if brand { 12. } else { 8. }), rail_item, 1),
             LibraryView::CompactList => (Shape::Line, LINE, 1),
             LibraryView::CompactGrid => {
                 let w = a.width() - 24.;
@@ -518,6 +535,18 @@ impl Desk {
                 }
             }
             Shape::Row => {
+                if css::brand() {
+                    self.item_art(ui, sub(c, 8., (c.height() - 46.) * 0.5, 46., 46.), i);
+                    let more = plays || i.pinned;
+                    text(ui, sub(c, 66., 0., c.width() - 74. - if more { 26. } else { 0. }, c.height()), display, 14.5, Weight::Semibold, color);
+                    if i.pinned && !plays {
+                        ui.painter().icon(vec2(c.right() - 16., c.center().y), 13., Icon::Pin, muted_color())
+                    }
+                    if plays {
+                        bars(ui, vec2(c.right() - 18., c.center().y), 14., self.audio.is_playing())
+                    }
+                    return self.item_pressed(ui, &r, c, i, n, cols, route);
+                }
                 let (z, x, name, weight, small) = if flat { (48., 68., 16., Weight::Regular, 14.) } else { (36., 54., 14.5, label_weight(), 12.5) };
                 let mid = c.height() * 0.5;
                 self.item_art(ui, sub(c, 8., mid - z * 0.5, z, z), i);
@@ -547,7 +576,12 @@ impl Desk {
         if plays && !matches!(shape, Shape::Cover(_)) {
             bars(ui, vec2(c.right() - 18., c.center().y), 14., self.audio.is_playing())
         }
-        ui.focus_ring(id, c.shrink(3.), 10.);
+        self.item_pressed(ui, &r, c, i, n, cols, route)
+    }
+    /// What a press or an arrow key on a library entry does.
+    #[allow(clippy::too_many_arguments)]
+    fn item_pressed(&mut self, ui: &mut Ui, r: &Response, c: Rect, i: &LibraryItem, n: usize, cols: usize, route: Option<Route>) -> Option<isize> {
+        ui.focus_ring(r.id, c.shrink(3.), 10.);
         if r.hovered {
             ui.ctx.cursor = rust_glass::context::Cursor::Pointer
         }
@@ -622,15 +656,25 @@ impl Desk {
         let name = self.library().iter().find(|i| i.uri == route.uri()).map_or_else(|| tr("Library").to_string(), |i| item_title(&i.uri, &i.name).to_string());
         page_title(ui, &name);
         ui.space(12.);
-        if root && self.v.rail {
+        let brand = css::brand();
+        if root && (self.v.rail || brand) {
             let a = Rect::from_min_size(ui.next_pos(), vec2(ui.available_width(), 32.));
-            let kinds = self.kinds(ui, sub(a, 0., 0., (a.width() - 80.).min(480.), 28.));
+            let icons = if brand { 116. } else { 80. };
+            let kinds = self.kinds(ui, sub(a, 0., 0., (a.width() - icons).min(480.), 28.));
             row(ui, kinds);
+            if brand && icon(ui, "search", sub(a, a.width() - 104., -2., 32., 32.), Icon::Search, tr("Search in Library"), self.v.library_search) {
+                self.search_library(ui.ctx, !self.v.library_search)
+            }
             self.sort_button(ui, sub(a, a.width() - 68., -2., 32., 32.), tr("Sort"));
             if icon(ui, "create", sub(a, a.width() - 32., -2., 32., 32.), Icon::Plus, tr("Create playlist or folder"), false) {
                 self.popup(ui.ctx, Menu::Create)
             }
             ui.space(16.);
+            if brand && self.v.library_search {
+                let b = row(ui, 36.);
+                self.library_field(ui, sub(b, 0., 0., b.width().min(420.), 36.));
+                ui.space(16.)
+            }
         }
         let items = if root { self.found(false) } else { self.sorted(2, route, None, String::new()) }.unwrap_or_default();
         if items.is_empty() {
@@ -1082,7 +1126,7 @@ impl Desk {
         }
         group(ui, tr("Appearance"));
         let a = row(ui, skin::cards_height(ui.available_width()));
-        if let Some(skin) = skin::cards(ui, a, self.extra.skin.or(Some(Skin::Glass))) {
+        if let Some(skin) = skin::cards(ui, a, self.extra.skin) {
             self.set_skin(ui.ctx, skin)
         }
         self.zoom_level(ui);
@@ -1294,6 +1338,7 @@ impl Desk {
             &[("version", news::CURRENT_VERSION)],
         );
         para(ui, &about);
+        para(ui, BY);
         let u = row(ui, 42.);
         text(ui, sub(u, 0., 0., u.width() - 200., 42.), &debug_info::build(), 14., Weight::Medium, MUTED);
         if pill(ui, "copy-debug-info", sub(u, u.width() - 176., 2., 176., 38.), tr("Copy debug info"), Some(Icon::Copy), false) {

@@ -57,6 +57,7 @@ impl Look {
         match skin {
             Skin::Glass => Self::default(),
             Skin::Windows => Self { radius: 8., gap: 4., side: 304., card: 160., space: 24., ..Self::default() },
+            Skin::Rustify => Self { radius: 14., gap: 4., side: 320., row: 56., card: 184., space: 20., ..Self::default() },
             Skin::Spotify => Self { radius: 8., gap: 8., side: 320., row: 56., card: 172., space: 24., ..Self::default() },
         }
     }
@@ -64,8 +65,9 @@ impl Look {
         ctx.theme.thick.blur = self.blur;
         ctx.theme.regular.blur = self.blur * 0.75;
         ctx.theme.glass_tint = self.tint;
-        ctx.theme.flat = css::flat().then_some(Color::hex(if css::fluent() { 0x2c2c2c } else { 0x282828 }));
+        ctx.theme.flat = css::flat().then_some(Color::hex(if css::fluent() { 0x2c2c2c } else if css::brand() { 0x1b1b20 } else { 0x282828 }));
         ctx.theme.fluent = css::fluent();
+        ctx.theme.soft = css::brand();
     }
 }
 pub fn glow(ctx: &mut Context) -> ImageId {
@@ -109,6 +111,9 @@ pub fn welcome_panel(id: impl Hash, screen: Rect, t: f32, offset: f32) -> Panel 
     );
     Panel::new(id, area).corner(36.).padding(29.).presence(t)
 }
+
+/// Whose program it is. The same in every language.
+pub const BY: &str = "by Motter Company";
 
 pub fn welcome_header(ui: &mut Ui, title: &str, subtitle: &str, t: f32, busy: bool) {
     let a = ui.available();
@@ -591,9 +596,49 @@ pub fn press(ui: &mut Ui, r: &Response) -> f32 {
     ui.ctx
         .animate_bool(r.id.with("down"), r.held, Tuning::PRESS)
 }
-/// Corners of a button: round ends, or the small corners of Windows 11.
+/// Corners of a button: round ends, soft corners, or the small corners of Windows 11.
 pub fn button_corner() -> Corner {
-    if css::fluent() { Corner::Circular(4.) } else { Corner::Capsule }
+    match () {
+        _ if css::fluent() => Corner::Circular(4.),
+        _ if css::brand() => Corner::Radius(10.),
+        _ => Corner::Capsule,
+    }
+}
+/// The color of a heart that is on.
+pub fn heart_color() -> Color {
+    if css::brand() { accent_color() } else { PINK }
+}
+/// A big title in heavy slanted letters: one line, or two where that keeps it larger. It is made
+/// smaller until it fits in `room`.
+pub fn display(ui: &mut Ui, s: &str, room: Vec2, size: f32) -> std::rc::Rc<rust_glass::text::TextLayout> {
+    let (w, wish) = (room.x, size);
+    let mut size = size;
+    loop {
+        let style = TextStyle::new(size).display();
+        let line = ui.layout_text(s, &style);
+        if line.size.x <= w && line.size.y <= room.y {
+            return line;
+        }
+        let word = s.split_whitespace().map(|x| ui.layout_text(x, &style).size.x).fold(0., f32::max);
+        if size < wish * 0.75 && word <= w {
+            let l = ui.layout_text(s, &style.wrap(w));
+            if l.size.y <= room.y.min(size * 2.7) {
+                return l;
+            }
+        }
+        if size <= 20. {
+            let mut n = s.chars().count();
+            loop {
+                n -= 1;
+                let short: String = s.chars().take(n).collect();
+                let l = ui.layout_text(&format!("{}…", short.trim_end()), &style);
+                if l.size.x <= w || n <= 1 {
+                    return l;
+                }
+            }
+        }
+        size -= 2.
+    }
 }
 /// Weight of names in lists and of words on buttons. Windows keeps them light.
 pub fn label_weight() -> Weight {
@@ -631,7 +676,7 @@ pub fn icon(ui: &mut Ui, key: impl Hash, a: Rect, i: Icon, label: &str, on: bool
     if let Some(c) = theme.icon_color {
         muted = c;
     }
-    let c = if i == Icon::Heart { PINK } else { acc };
+    let c = if i == Icon::Heart { heart_color() } else { acc };
     let mode = matches!(i, Icon::Shuffle | Icon::Repeat | Icon::RepeatOne);
     let mut p = ui.painter();
     if css::spotify() {
@@ -639,7 +684,7 @@ pub fn icon(ui: &mut Ui, key: impl Hash, a: Rect, i: Icon, label: &str, on: bool
             let dot = Rect::from_center_size(vec2(a.center().x, a.bottom() - 2.), vec2(4., 4.));
             p.fill(dot, Corner::Capsule, acc.fade(t))
         }
-    } else if mode && !css::fluent() {
+    } else if mode && !css::fluent() && !css::brand() {
         p.gradient(
             b,
             Corner::Capsule,
@@ -921,7 +966,7 @@ pub fn page_title(ui: &mut Ui, s: &str) {
 
 /// Text size of a section title.
 pub fn section_size() -> f32 {
-    if css::spotify() { 24. } else { 20. }
+    if css::spotify() || css::brand() { 24. } else { 20. }
 }
 pub fn section_title(ui: &mut Ui, s: &str) {
     let a = row(ui, 32.);
@@ -937,7 +982,8 @@ pub fn chip(ui: &mut Ui, key: impl Hash, a: Rect, s: &str, size: f32, on: bool) 
         ui.painter().fill(a, button_corner(), Color::white(0.06 + 0.035 * h).lerp(accent_color(), t));
         ui.painter().stroke(a, button_corner(), 1., Color::white(0.08 * (1. - t)));
     } else {
-        ui.painter().fill(a.shrink(d), Corner::Capsule, Color::white(0.09 + 0.07 * h).lerp(text_color(), t));
+        let on = if css::brand() { accent_color() } else { text_color() };
+        ui.painter().fill(a.shrink(d), button_corner(), Color::white(0.09 + 0.07 * h).lerp(on, t));
     }
     center(ui, a, s, size, label_weight(), text_color().lerp(ink_color(), t));
     r.clicked()
@@ -953,6 +999,9 @@ pub fn beside(ui: &mut Ui, id: Id, a: Rect, label: &str) {
 /// Corner radius of a square cover. Spotify prints labels into the corners of its own covers,
 /// so it has to stay small.
 pub fn cover_radius(width: f32) -> f32 {
+    if css::brand() {
+        return if width > 90. { 11. } else { 8. };
+    }
     if css::flat() {
         return if width > 90. { 6. } else { 4. };
     }
@@ -1109,7 +1158,7 @@ impl Art {
     /// Image, time it appeared and aspect of a cover whose longer side is `side` points. Until the
     /// right file is there, the largest loaded one stands in. A cover that was already visible in
     /// another size appeared at minus infinity, so it does not fade in again.
-    fn picture(&mut self, ctx: &Context, jobs: &Jobs, art: &ImageSet, side: f32, quality: ArtworkQuality) -> Option<(ImageId, f64, f32)> {
+    pub fn picture(&mut self, ctx: &Context, jobs: &Jobs, art: &ImageSet, side: f32, quality: ArtworkQuality) -> Option<(ImageId, f64, f32)> {
         let url = self.source(art, side, ctx.pixels_per_point, quality, ctx.time)?;
         // As in `source`, a picture has to be a bit larger than it is drawn.
         let failed = self.failed.get(&url).is_some_and(|(t, _)| ctx.time - t <= 60.);

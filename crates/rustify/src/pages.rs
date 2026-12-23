@@ -133,7 +133,7 @@ impl<'a> Head<'a> {
     }
 }
 /// "2026-12-22T19:00:00Z" as "December 22", or with its `year`. Nothing for a date that is not one.
-fn day(stamp: &str, year: bool) -> String {
+pub fn day(stamp: &str, year: bool) -> String {
     const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     let mut parts = stamp.split('T').next().unwrap_or_default().split('-');
     let y = parts.next().unwrap_or_default();
@@ -315,7 +315,7 @@ impl Desk {
         position
     }
     /// What a route shows before its page is there: the reason it failed, or its outline.
-    fn pending(&mut self, ui: &mut Ui, route: &Route) {
+    pub fn pending(&mut self, ui: &mut Ui, route: &Route) {
         if let Some(why) = self.errors.get(route).copied() {
             lower(ui);
             if state(ui, Icon::Wifi, tr("Couldn’t open this page"), why, Some((tr("Try again"), Icon::Repeat))) {
@@ -745,6 +745,22 @@ impl Desk {
         if self.soloist_needed() {
             self.soloist_setup(ui);
         }
+        if css::brand() && id.is_empty() {
+            return self.brand_home(ui, route, h);
+        }
+        if self.facets(ui, id) {
+            return;
+        }
+        ui.space(16.);
+        let Some(h) = h else { return self.pending(ui, route) };
+        if h.sections.is_empty() {
+            state(ui, Icon::Music, tr("Nothing in this category yet"), tr("Choose another one above"), None);
+            return;
+        }
+        self.home_body(ui, &h.sections);
+    }
+    /// The kinds of music and speech Home can be narrowed to. Returns whether one was pressed.
+    pub fn facets(&mut self, ui: &mut Ui, id: &str) -> bool {
         ui.spacing = 0.;
         let mut chips: Vec<_> = self.v.chips.iter().map(|c| (c.id.clone(), tr(&c.label).to_string())).collect();
         if !chips.iter().any(|c| c.0.is_empty()) {
@@ -756,18 +772,12 @@ impl Desk {
             let target = Route::Home(chips[n].0.clone());
             self.v.next_transition = Some(Transition::SlideX(if n >= active { 1. } else { -1. }));
             self.go(target);
-            return;
+            return true;
         }
-        ui.space(16.);
-        let Some(h) = h else { return self.pending(ui, route) };
-        if h.sections.is_empty() {
-            state(ui, Icon::Music, tr("Nothing in this category yet"), tr("Choose another one above"), None);
-            return;
-        }
-        self.home_body(ui, h);
+        false
     }
-    fn home_body(&mut self, ui: &mut Ui, h: &HomeData) {
-        let Some(first) = h.sections.first() else {
+    pub fn home_body(&mut self, ui: &mut Ui, sections: &[HomeSection]) {
+        let Some(first) = sections.first() else {
             return;
         };
         let cols = columns(ui);
@@ -777,7 +787,7 @@ impl Desk {
             let c = &first.cards[i];
             self.entry(ui, i, b, c, self.audio.is_context_active(&c.uri))
         }
-        for s in &h.sections[1..] {
+        for s in &sections[1..] {
             self.shelf_strip(ui, &s.title, &s.cards);
         }
     }
@@ -1154,7 +1164,7 @@ impl Desk {
 
     /// What every card does: opens, plays, shows its menu. `draw` paints it and returns whether
     /// its play button was pressed. `art` is where the cover starts when the page opens.
-    fn card(&mut self, ui: &mut Ui, key: impl Hash, b: Rect, c: &Card, menu: Menu, art: (Rect, bool), draw: impl FnOnce(&mut Self, &mut Ui, &Response, f32) -> bool) {
+    pub fn card(&mut self, ui: &mut Ui, key: impl Hash, b: Rect, c: &Card, menu: Menu, art: (Rect, bool), draw: impl FnOnce(&mut Self, &mut Ui, &Response, f32) -> bool) {
         self.v.right_targets.push((b, menu.clone()));
         let (r, _) = hit(ui, key, b, item_title(&c.uri, &c.title));
         let inside = r.held || r.hovered || self.over(ui, b);
@@ -1176,7 +1186,7 @@ impl Desk {
         self.card(ui, key, b, c, menu, (art, c.round), |d, ui, r, h| {
             let (down, flat) = (press(ui, r), css::spotify());
             if css::flat() {
-                ui.painter().fill(b.expand(12.), 6., Color::white(0.08 * h))
+                ui.painter().fill(b.expand(if css::brand() { 9. } else { 12. }), if css::brand() { 16. } else { 6. }, Color::white(0.08 * h))
             }
             let (size, weight, small) = if flat { (16., Weight::Regular, 14.) } else { (14.5, label_weight(), 13.) };
             d.cover(ui, art.shrink(down * 2.), &c.art, c.round, fallback(c));
@@ -1221,7 +1231,7 @@ impl Desk {
             d.card_play(ui, r.id, a, c, h)
         })
     }
-    fn shelf_strip(&mut self, ui: &mut Ui, title: &str, cards: &[Card]) -> bool {
+    pub fn shelf_strip(&mut self, ui: &mut Ui, title: &str, cards: &[Card]) -> bool {
         if cards.is_empty() {
             return false;
         }
@@ -1306,7 +1316,7 @@ impl Desk {
             }
             return;
         }
-        let c = if on { PINK.fade(0.86 + 0.14 * h) } else { muted_color().lerp(WHITE, h).fade(shown.max(h)) };
+        let c = if on { heart_color().fade(0.86 + 0.14 * h) } else { muted_color().lerp(WHITE, h).fade(shown.max(h)) };
         let d = press(ui, &r);
         ui.painter().icon(a.center(), 17. + h - d * 2., Icon::Heart, c);
         if r.clicked() {
@@ -1511,7 +1521,7 @@ impl Desk {
 
     // ----- opening and playing -----
 
-    fn choose(&mut self, ctx: &mut Context, c: &Card, autoplay: bool) {
+    pub fn choose(&mut self, ctx: &mut Context, c: &Card, autoplay: bool) {
         if let Route::Search(q) = &self.route {
             let q = q.clone();
             self.extra.remember(&q);
@@ -1560,11 +1570,11 @@ impl Desk {
         }
     }
     /// 1 while the card plays, 0 otherwise.
-    fn plays(&self, c: &Card) -> f32 {
+    pub fn plays(&self, c: &Card) -> f32 {
         self.playing(if is_liked(&c.uri) { LIKED } else { &c.uri }) as u8 as f32
     }
     /// The play button of a card, as visible as `shown` says.
-    fn card_play(&self, ui: &mut Ui, id: Id, b: Rect, c: &Card, shown: f32) -> bool {
+    pub fn card_play(&self, ui: &mut Ui, id: Id, b: Rect, c: &Card, shown: f32) -> bool {
         // Register the same target on every frame, even when the overlay is transparent.
         let u = if is_liked(&c.uri) { LIKED } else { &c.uri };
         let busy = self.v.pending_play.as_ref().is_some_and(|r| r.uri() == u);
@@ -1577,7 +1587,7 @@ impl Desk {
         ui.opacity = old;
         clicked
     }
-    fn card_target(&self, c: &Card) -> Menu {
+    pub fn card_target(&self, c: &Card) -> Menu {
         if let Some(t) = &c.track {
             Menu::track(t.clone(), None)
         } else if c.kind == EntityKind::Artist || c.uri.starts_with("spotify:artist:") {
